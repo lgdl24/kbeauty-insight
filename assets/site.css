@@ -271,3 +271,13 @@ details.how[open] .body>div{animation:swap .28s var(--ease)}
 .decisions details.dec summary small{color:var(--muted);font-weight:400;margin-left:6px}
 .decisions .body p,.decisions .body li{font-size:14.5px}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--wash);padding:1px 5px;border-radius:4px}
+
+/* Strategy and private data import: retain existing palette and typography. */
+.strategy-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0 10px}
+.strategy-intro>div,.import-controls{border:1px solid var(--line,#e2e5e6);border-radius:10px;padding:18px;min-width:0}
+.strategy-intro span,.import-controls>label{font-size:13px;color:var(--muted,#68717a);font-weight:600}
+.strategy-intro h2{font-size:20px;margin:9px 0}.strategy-intro p{font-size:14px;margin:8px 0 14px}
+.import-controls{display:grid;gap:12px}.import-controls input[type=file]{width:100%;font:inherit;padding:10px;border:1px solid var(--line,#e2e5e6);border-radius:6px}
+#importLocal label{display:flex;align-items:flex-start;gap:8px;margin:10px 0;font-size:14px}
+#marketEvidence a,#marketProductTable a,.strategy-intro a{overflow-wrap:anywhere}
+@media(max-width:680px){.strategy-intro{grid-template-columns:1fr}}

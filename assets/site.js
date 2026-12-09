@@ -130,6 +130,7 @@ function liveHeader(site) { header(site); freshLive(site).then(d => { if (d) hea
 /* Refresh button. Runs the collector on this machine's server; static hosting cannot run it. */
 function wireRefresh() {
   const btn = $('refreshBtn'); if (!btn) return;
+  if(document.body.dataset.page==='market' && !local){btn.textContent='최신 데이터 보기';btn.addEventListener('click',()=>location.reload());return;}
   const done = (msg, ok) => { btn.disabled = false; btn.classList.remove('busy'); btn.textContent = '최신화'; toast(msg); if (ok) setTimeout(() => location.reload(), motion ? 900 : 300); };
   btn.addEventListener('click', async () => {
     if (!local) { toast('공개 페이지는 정적 호스팅이라 최신화할 수 없습니다. 내 컴퓨터에서 서버를 켜면 사용할 수 있습니다.'); return; }
@@ -476,13 +477,15 @@ async function postJSON(url, body) {
 }
 function youtubeView(y) {
   const figs = $('ytFigs'); if (!figs) return;
-  const status = y?.status || 'NO_KEY', notes = $('ytNotes');
-  const chipText = {NO_KEY: 'API 키 대기', NOT_RUN: '최신화 대기', NO_VIDEOS: '영상 선택 대기', OK: '실제 공개 댓글', ERROR: '최근 실행 실패'}[status] || status;
+  const status = y?.status || 'POLICY_PENDING', notes = $('ytNotes');
+  const chipText = {POLICY_PENDING: '정책 승인 대기', NO_KEY: 'API 키 대기', NOT_RUN: '최신화 대기', NO_VIDEOS: '영상 선택 대기', OK: '실제 공개 댓글', ERROR: '최근 실행 실패'}[status] || status;
   setChip('st-yt', status === 'OK' ? 'real' : status === 'ERROR' ? 'bad' : 'pending', chipText);
   notes.replaceChildren();
   if (status === 'NOT_RUN') {
     figs.replaceChildren();
     notes.append(emptyBox('최신화 대기', 'API 키를 찾았습니다. 최신화 버튼을 누르면 후보 영상을 찾습니다.'));
+  } else if (status === 'POLICY_PENDING') {
+    notes.append(note('정책 승인 대기','YouTube 파생 지표 승인 및 개인정보처리방침 확인 전 실제 댓글 분석은 실행하지 않습니다.','warn'));
   } else if (status === 'NO_KEY') {
     figs.replaceChildren();
     notes.append(emptyBox('API 키 대기', 'YouTube Data API 키를 이 컴퓨터의 환경 변수(YOUTUBE_API_KEY)로 넣으면 다음 최신화부터 후보 영상을 찾습니다. 준비 순서와 정책은 저장소의 docs/YOUTUBE_COMMENTS.md에 있습니다.'));
@@ -559,7 +562,7 @@ function briefingPage() {
     if (!data) { $('cardsEmpty').hidden = false; $('cardsEmpty').replaceChildren(emptyBox('브리핑 대기', '아직 만든 브리핑이 없습니다. 최신화 버튼을 누르면 이번 주 카드를 만듭니다.')); return; }
     const week = data.cards.filter(c => c.week === data.week), counts = {pending: 0, approve: 0, hold: 0, reject: 0};
     week.forEach(c => counts[cardState(c)]++);
-    $('briefTitle').textContent = '이번 주 브리핑 · ' + data.week.replace('-W', '년 ') + '주차';
+    $('briefTitle').textContent = '기존 브리핑 사례 · ' + data.week.replace('-W', '년 ') + '주차';
     $('cardsNote').textContent = data.base_day + ' 관측 기준입니다. 카드마다 숫자는 코드가 계산했고, 승인한 카드만 확정 인사이트로 쌓입니다.';
     const last = (data.runs || []).at(-1) || {};
     setChip('st-cards', counts.pending ? 'none' : 'real', counts.pending ? '검토 대기 ' + counts.pending + '장' : '이번 주 판단 완료');
