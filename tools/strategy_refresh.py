@@ -38,7 +38,7 @@ def load(path, default):
     try: return json.loads(Path(path).read_text())
     except FileNotFoundError: return default
 def request(url, accept="application/json"):
-    with urlopen(Request(url,headers={"User-Agent":UA,"Accept":accept}),timeout=18) as r:
+    with urlopen(Request(url,headers={"User-Agent":UA,"Accept":accept}),timeout=40) as r:
         # Never follow a store redirect into a different origin/private path.
         if urlparse(r.geturl()).hostname != urlparse(url).hostname:
             raise ValueError("unexpected redirect")
@@ -64,11 +64,19 @@ def wiki_rows(topic, start, end, fetch=fetch_json):
         out[day]={"day":day.isoformat(),"value":r["views"]}
     if not out: raise ValueError("empty response")
     return sorted(out.values(),key=lambda x:x["day"])
+class NoMatches(Exception):
+    """GDELT answered and found no article for the query."""
+
+
 def news_rows(country, start,end,fetch=fetch_json):
     query='("Sungboon Editor" OR "Sungbooneditor") sourcecountry:'+country
     u=GD+"?"+urlencode({"query":query,"mode":"TimelineVolRaw","format":"json",
        "startdatetime":start.strftime("%Y%m%d")+"000000","enddatetime":end.strftime("%Y%m%d")+"235959"})
     d=fetch(u)
+    if not isinstance(d,dict): raise ValueError("unexpected GDELT response")
+    # A valid answer with no timeline means no matching articles: that is a result, not a failure,
+    # and it is not turned into zero counts either.
+    if not d.get("timeline") or all(not s.get("data") for s in d["timeline"]): raise NoMatches()
     # Do not use the total-news denominator (norm) or other series as brand counts.
     series=[s for s in d.get("timeline",[]) if "article" in s.get("series","").lower() and "norm" not in s.get("series","").lower()]
     if len(series)!=1: raise ValueError("unexpected GDELT raw series")
@@ -88,21 +96,34 @@ def refresh(path, fetch=fetch_json, pause=time.sleep, today=None):
     data={"origin":"OPEN_STRATEGY_SIGNALS","scope":"SUNGBOON_EDITOR","checked_at":now(),"series":{}}
     tasks=[("wiki/"+t, "WIKIMEDIA", t, lambda t=t:wiki_rows(t,start,end,fetch)) for t in WIKI]
     tasks += [("news/"+k,"GDELT",k,lambda c=c:news_rows(c,start,end,fetch)) for k,(_,c,_,_) in MARKETS.items()]
+    throttled=False
     for i,(key,provider,target,fn) in enumerate(tasks):
         prev=old.get("series",{}).get(key,{})
+        keep=dict(provider=provider,target=target,checked_at=now(),last_success_at=prev.get("last_success_at"),rows=prev.get("rows",[]),week=None)
+        if provider=="GDELT" and throttled:
+            # GDELT asked us to slow down: send nothing more to it in this run.
+            data["series"][key]=dict(keep,status="SKIPPED",error="GDELT 429 earlier in this run")
+            continue
         try:
             incoming=fn()
             merged={r["day"]:r for r in prev.get("rows",[])}
             merged.update({r["day"]:r for r in incoming})
             rows=sorted(merged.values(),key=lambda x:x["day"])[-90:]
-            complete=len(incoming)==30
-            observed_complete=complete
-            data["series"][key]=dict(provider=provider,target=target,status="OK" if complete and observed_complete else "PARTIAL",checked_at=now(),last_success_at=now(),rows=rows,week=week_stats(rows,end) if complete else None)
+            # The newest day can lag (Wikimedia publishes a day's counts some hours later): compare the latest
+            # two complete weeks that end on the newest observed day, and call it current if that day is at most one behind.
+            last=date.fromisoformat(incoming[-1]["day"])
+            week=week_stats(rows,last)
+            data["series"][key]=dict(provider=provider,target=target,status="OK" if week and (end-last).days<=1 else "PARTIAL",checked_at=now(),last_success_at=now(),through=last.isoformat(),rows=rows,week=week)
+        except NoMatches:
+            data["series"][key]=dict(keep,status="NO_MATCHES",last_success_at=now())
         except Exception as exc:
-            data["series"][key]=dict(provider=provider,target=target,status="FAILED",checked_at=now(),last_success_at=prev.get("last_success_at"),
-                rows=prev.get("rows",[]),week=None,error=("HTTP "+str(exc.code)) if isinstance(exc,HTTPError) else type(exc).__name__)
+            code=exc.code if isinstance(exc,HTTPError) else None
+            throttled=throttled or (provider=="GDELT" and code==429)
+            data["series"][key]=dict(keep,status="RATE_LIMITED" if code==429 else "FAILED",
+                error=("HTTP "+str(code)) if code else type(exc).__name__)
         if i<len(tasks)-1: pause(6 if provider=="GDELT" else 1)
-    data["status"]="OK" if all(v["status"]=="OK" for v in data["series"].values()) else "PARTIAL" if any(v["status"] in ("OK","PARTIAL") for v in data["series"].values()) else "ALL_FAILED"
+    done=("OK","PARTIAL","NO_MATCHES")
+    data["status"]="OK" if all(v["status"] in ("OK","NO_MATCHES") for v in data["series"].values()) else "PARTIAL" if any(v["status"] in done for v in data["series"].values()) else "ALL_FAILED"
     atomic(path,data)
     return data
 

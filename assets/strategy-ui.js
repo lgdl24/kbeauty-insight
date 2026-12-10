@@ -20,11 +20,11 @@ function market(){
  $('marketProductNote').textContent=today.length?last+' 관측 · 관측 '+new Set(own.map(r=>r.day)).size+'일째 · 같은 날은 마지막 값으로 덮어씁니다.':'아직 관측이 없습니다. 이 컴퓨터에서 최신화를 누르면 수집합니다.';
  if(!today.length){const c=$('st-market-products');if(c){c.className='st none';c.textContent='데이터 부족';}}
  const seriesKey=k=>k.startsWith('news/')?(ref.markets.find(r=>r.id===k.split('/')[1])?.name||k)+' · 브랜드 기사':({'Collagen':'콜라겐','Tomato':'토마토','Peptide':'펩타이드','Nicotinamide_mononucleotide':'NMN','Epidermal_growth_factor':'EGF'}[k.split('/')[1]]||k)+' · 문서 조회';
- const status={OK:'갱신 성공',SEED:'기존 실측',FAILED:'수집 실패',NOT_RUN:'미실행',PARTIAL:'부분 성공',ALL_FAILED:'모든 원천 실패'};
+ const status={OK:'갱신 성공',SEED:'기존 실측',FAILED:'수집 실패',NOT_RUN:'미실행',PARTIAL:'부분 성공',ALL_FAILED:'모든 원천 실패',NO_MATCHES:'조회 성공 · 일치 기사 없음',RATE_LIMITED:'요청 제한(429) · 이전 값 유지',SKIPPED:'요청 제한으로 이번 실행 건너뜀'};
  function draw(d){
   live=d;const ss=Object.entries(d.series||{});$('marketStatus').textContent=status[d.status]||d.status;
   $('marketStatus').className='st '+(d.status==='OK'?'real':'pending');
-  $('marketCoverage').replaceChildren(metric('우선 시장','미국 · 한국','2025년 약 82% 합산'),metric('브랜드 기사 실측',num(ss.filter(([k,v])=>k.startsWith('news/')&&v.rows?.length).length)+' / 3','매체 소재국, 수요 아님'),metric('성분 문서 관측',num(ss.filter(([k,v])=>k.startsWith('wiki/')&&v.rows?.length).length)+' / 5','글로벌 보조 지표'));
+  $('marketCoverage').replaceChildren(metric('우선 시장','미국 · 한국','2025년 약 82% 합산'),metric('브랜드 기사 조회 성공',num(ss.filter(([k,v])=>k.startsWith('news/')&&['OK','PARTIAL','NO_MATCHES'].includes(v.status)).length)+' / 3','이번 실행 · 매체 소재국, 수요 아님'),metric('성분 문서 관측',num(ss.filter(([k,v])=>k.startsWith('wiki/')&&v.rows?.length).length)+' / 5','글로벌 보조 지표'));
   $('freshness').textContent='성분에디터 공개 데이터 · '+(d.checked_at?new Date(d.checked_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미실행')+' KST';
   $('marketLast').textContent='최근 실행 '+(d.checked_at?new Date(d.checked_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST':'미실행')+' · 실패 시 이전 데이터 보존';
   table('marketSignals',['신호','상태','실제 관측일 수','마지막 성공','최근 7일','직전 7일','변화율'],ss.map(([k,v])=>[seriesKey(k),status[v.status]||v.status,num(v.rows?.length||0),v.last_success_at?new Date(v.last_success_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'—',num(v.week?.current),num(v.week?.prior),v.week?.change_pct==null?'—':num(v.week.change_pct)+'%']));

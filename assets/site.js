@@ -109,13 +109,14 @@ function countUp(node, to, fixed, signed) {
   if (!motion) { node.textContent = text(to); return; }
   const t0 = performance.now(), d = 1100; const step = t => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); node.textContent = text(to * e); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
-/* Live open-market release: embedded copy first, newer published copy replaces it. */
+/* Live open-market release: embedded copy first; this machine's server may have a newer one. The public
+   site is a published snapshot (only strategy-live.json is refreshed there, by its own scheduled job). */
 async function freshLive(current) {
-  if (!publicSite && !local) return null;
+  if (!local) return null;
   try { const r = await fetch(local ? '/api/open-market' : RAW + 'live-release.json', {cache: 'no-store'}); if (!r.ok) { r.body?.cancel(); return null; } const d = await r.json(); return d?.origin === 'OPEN_PUBLIC_DATA' && d.published_at > (current?.published_at || '') ? d : null; } catch { return null; }
 }
 async function getJSON(localPath, file) {
-  if (!publicSite && !local) return null;
+  if (!local) return null;
   try { const r = await fetch(local ? localPath : RAW + file, {cache: 'no-store'}); if (!r.ok) { r.body?.cancel(); return null; } return await r.json(); } catch { return null; }
 }
 let health = null;
