@@ -2,7 +2,7 @@
 
 US/KR are the primary markets based on 2025 company-supplied brand sales mix
 reported in May 2026. Source-country news != customers, demand or sales.
-Store observations are private, optional, separate from open public signals.
+The brand's own store (sungboon.com) is read daily by the main collector (sources.py), not here.
 """
 import argparse
 import json
@@ -14,8 +14,6 @@ from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
-from urllib.robotparser import RobotFileParser
-from zoneinfo import ZoneInfo
 import os
 
 UA = "KBeautyInsightPortfolio/2.0 (+https://github.com/lgdl24/kbeauty-insight-portfolio)"
@@ -24,16 +22,10 @@ MARKETS = {
     "KR": ("한국", "KS", "핵심·기반 시장", ["성분에디터 공식몰", "올리브영"]),
     "GB": ("영국", "UK", "성장 후보", ["TikTok Shop UK", "Pure Seoul", "Superdrug"]),
 }
-PRODUCTS = {
-    "449": ("딥 콜라겐 파워부스팅 마스크", "콜라겐"),
-    "170": ("그린토마토 포어 리프팅 앰플 플러스", "그린토마토"),
-    "360": ("실크 펩타이드 인텐시브 리프팅 앰플", "펩타이드"),
-}
 WIKI = {"Collagen":"콜라겐", "Tomato":"토마토", "Peptide":"펩타이드",
         "Nicotinamide_mononucleotide":"NMN","Epidermal_growth_factor":"EGF"}
 GD = "https://api.gdeltproject.org/api/v2/doc/doc"
 WP = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/"
-OFFICIAL = "https://sungboon.com"
 
 def now(): return datetime.now(timezone.utc).isoformat()
 def atomic(path, data):
@@ -114,8 +106,7 @@ def refresh(path, fetch=fetch_json, pause=time.sleep, today=None):
     atomic(path,data)
     return data
 
-
 if __name__=="__main__":
-    ap=argparse.ArgumentParser()
-    ap.add_argument("path",type=Path)
-    print(refresh(ap.parse_args().path)["status"])
+    ap=argparse.ArgumentParser();ap.add_argument("path",type=Path)
+    data=refresh(ap.parse_args().path)
+    print(json.dumps({"origin":data["origin"],"status":data["status"]},ensure_ascii=False))

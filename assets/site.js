@@ -219,11 +219,11 @@ function trendPage() {
   function signals() {
     const m = movers(), up = m[0], items = [], own = latest(data).filter(r => isOwn(data, r)), gaps = kindGaps(data);
     if (up && up.pct > 0) { const rel = related(up.topic); items.push(note('상품기획: ' + tr(up.topic) + ' 관심 증가', tr(up.topic) + ' 정보 탐색이 최근 7일 ' + pct(up.pct, true) + '입니다' + (rel.length ? '. 이 성분을 앞세운 상품은 ' + rel.join(', ') + '입니다' : '') + '. 영어 위키백과 조회라서 국내·일본 수요가 아니라 성분 관심 흐름으로만 봅니다. 상세 페이지 문구나 콘텐츠 후보를 검토할 때 참고합니다.')); }
-    if (gaps.length) items.push(note('영업: 상품군별 표시 할인율', gaps.map(g => g.kind + '는 밀크터치 ' + pct(g.own) + ', 경쟁 ' + g.nComp + '개 상품 평균 ' + pct(g.comp)).join('. ') + '. 공식몰 표시가 기준이라 쿠폰, 적립금, 다른 채널 가격은 빠져 있습니다. 상세는 경쟁·가격 페이지에 있습니다.'));
+    if (gaps.length) items.push(note('영업: 상품군별 표시 할인율', gaps.map(g => g.kind + '는 성분에디터 ' + pct(g.own) + ', 경쟁 ' + g.nComp + '개 상품 평균 ' + pct(g.comp)).join('. ') + '. 공식몰 표시가 기준이라 쿠폰, 적립금, 다른 채널 가격은 빠져 있습니다. 상세는 경쟁·가격 페이지에 있습니다.'));
     const thin = own.filter(r => r.review_count == null || r.review_count < 10);
     if (own.length) items.push(note('고객: 리뷰가 적은 상품 ' + thin.length + '개', thin.length ? thin.map(shortName).join(', ') + '은(는) 표시 리뷰가 10개 미만이거나 없어 평점 해석을 보류합니다. 리뷰 본문 분석은 승인된 내보내기 파일을 받은 뒤 시작합니다.' : '모든 모니터링 상품의 표시 리뷰가 10개 이상입니다.', thin.length ? 'warn' : ''));
     const out = own.filter(r => !r.in_stock);
-    items.push(note('SCM: 공식몰 재고 표시만 확인 가능', (own.length ? '오늘 밀크터치 모니터링 상품 ' + own.length + '개 중 품절 표시 ' + out.length + '개입니다. ' : '') + '실제 재고 수량과 물류 현황은 사내 데이터 연동이 필요하며, 요청 목록은 지표와 검증 페이지에 정리했습니다.', 'warn'));
+    items.push(note('SCM: 공식몰 재고 표시만 확인 가능', (own.length ? '오늘 성분에디터 모니터링 상품 ' + own.length + '개 중 품절 표시 ' + out.length + '개입니다. ' : '') + '실제 재고 수량과 물류 현황은 사내 데이터 연동이 필요하며, 요청 목록은 지표와 검증 페이지에 정리했습니다.', 'warn'));
     $('signalList').replaceChildren(...items);
   }
   function render() {
@@ -267,7 +267,7 @@ function competitionPage() {
     table('groupTable', ['상품군', '구분', '브랜드', '상품 수', '판매가', '평균 할인율', '평균 표시 평점', '구매 가능'], out, {name: 'price-by-product-group', empty: '공식몰 관측이 없습니다'});
     setChip('st-groups', out.length ? 'real' : 'none', out.length ? '실제 공개 데이터' : '데이터 부족');
     const gaps = kindGaps(data), solo = KINDS.filter(k => rows.some(r => r.kind === k && isOwn(data, r)) && !rows.some(r => r.kind === k && !isOwn(data, r)));
-    $('groupInsight').replaceChildren(...(gaps.length ? [note('경쟁 상품이 있는 상품군 ' + gaps.length + '개', gaps.map(g => g.kind + ': 밀크터치 평균 할인율 ' + pct(g.own) + ', 경쟁 평균 ' + pct(g.comp) + ' (' + (g.own - g.comp >= 0 ? '+' : '−') + num(Math.abs(g.own - g.comp), 1) + '%p)').join(' · ') + (solo.length ? '. ' + solo.join(', ') + '는 아직 경쟁 상품을 넣지 않아 자사만 봅니다.' : '.'))] : []));
+    $('groupInsight').replaceChildren(...(gaps.length ? [note('경쟁 상품이 있는 상품군 ' + gaps.length + '개', gaps.map(g => g.kind + ': 성분에디터 평균 할인율 ' + pct(g.own) + ', 경쟁 평균 ' + pct(g.comp) + ' (' + (g.own - g.comp >= 0 ? '+' : '−') + num(Math.abs(g.own - g.comp), 1) + '%p)').join(' · ') + (solo.length ? '. ' + solo.join(', ') + '는 아직 경쟁 상품을 넣지 않아 자사만 봅니다.' : '.'))] : []));
   }
   ownStore(false); groups();
   document.querySelectorAll('[data-allcsv]').forEach(b => b.addEventListener('click', () => ownAllDaysCsv(data)));
@@ -275,8 +275,8 @@ function competitionPage() {
 }
 
 /* ---------------------------------------------------------------- 고객 리뷰 */
-// Channels that sell Milk Touch or Sungboon Editor; review text arrives only as an approved export.
-const FEEDS = ['밀크터치 공식몰 KR', 'Qoo10 JP 밀크터치 공식샵', '라쿠텐 JP 성분에디터 공식샵'];
+// Sungboon Editor channels without an open, permitted feed; review text arrives only as an approved export.
+const FEEDS = ['Amazon US 성분에디터', 'TikTok Shop US 성분에디터', '올리브영 KR 성분에디터'];
 let liveData = null;
 function reviewsPage() {
   const site = read('d-site'), ev = read('d-eval'), ins = read('d-ins'), recheck = read('d-recheck'); liveHeader(site);
@@ -288,7 +288,7 @@ function reviewsPage() {
     const rated = today.filter(r => r.rating != null && r.review_count >= 10), total = today.reduce((s, r) => s + (r.review_count || 0), 0);
     const both = prev ? today.filter(r => r.review_count != null && at(r.product_no, prev)?.review_count != null) : [], diff = both.reduce((s, r) => s + r.review_count - at(r.product_no, prev).review_count, 0);
     $('dailyFigs').replaceChildren(
-      metric('모니터링 상품', today.length + '개', '밀크터치 공식몰, ' + last + ' 관측', 'real', 'sm'),
+      metric('모니터링 상품', today.length + '개', '성분에디터 공식몰, ' + last + ' 관측', 'real', 'sm'),
       metric('표시 리뷰 수 합계', fmt(total) + '개', both.length ? '전일 대비 표시 수 차이 ' + (diff > 0 ? '+' : '') + fmt(diff) + ' (' + both.length + '개 상품)' : '관측 ' + days.length + '일째, 비교는 다음 관측부터', 'real', 'sm'),
       metric('평점 해석 가능', rated.length + '/' + today.length + '개', '표시 리뷰 10개 이상인 상품', rated.length ? 'real' : 'pending', 'sm'),
       metric('관측 일수', days.length + '일', days[0] + '부터 ' + last, days.length < 7 ? 'pending' : 'real', 'sm'));
@@ -310,21 +310,21 @@ function reviewsPage() {
   // Where each review figure comes from.
   const src = (id, items) => { const n = $(id); if (!n) return; const dl = el('dl', undefined, 'srcs'); for (const [k, v] of items) { dl.append(el('dt', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); } n.replaceChildren(dl); };
   const link = (text, href) => { const a = el('a', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
-  const base = storeOf(cur(), 'milktouch').base || 'https://milktouch.co.kr';
-  src('srcDaily', [['출처', link('밀크터치 한국 공식몰 상품 페이지(' + base.replace('https://', '') + ')', base)], ['내용', '상품 페이지에 표시된 평균 평점과 리뷰 수. 리뷰 본문은 읽지 않습니다.'], ['갱신', '최신화 버튼을 누를 때마다, 같은 날은 마지막 값으로 덮어씁니다.']]);
+  const base = storeOf(cur(), 'sungboon').base || 'https://sungboon.com';
+  src('srcDaily', [['출처', link('성분에디터 한국 공식몰 상품 페이지(' + base.replace('https://', '') + ')', base)], ['내용', '상품 페이지에 표시된 평균 평점과 리뷰 수. 리뷰 본문은 읽지 않습니다.'], ['갱신', '최신화 버튼을 누를 때마다, 같은 날은 마지막 값으로 덮어씁니다.']]);
   // Overseas reviews run through the adopted agent (counts only; the text stays local by licence).
   const pct = (v, d = 1) => v == null ? '—' : (v * 100).toFixed(d) + '%';
   const usd = v => v == null ? '—' : v === 0 ? '$0' : '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2));
   const plabel = p => (ev.providers.find(r => r.provider === p) || {}).label || p;
   const sents = r => ['긍정', '복합', '부정', '중립'].map(k => (r.sentiments || {})[k] || 0);
   const top = (r, key) => { const t = (r.topics || []).filter(x => x[key] > 0).sort((a, b) => b[key] - a[key])[0]; return t ? t.label + ' ' + t[key] + '건' : '—'; };
-  // Milk Touch store reviews kept on this machine. Counts only; review text and quotes stay local.
+  // Sungboon Editor store reviews kept on this machine. Counts only; review text and quotes stay local.
   const ownView = o => {
     const has = !!(o && o.kept > 0);
     $('ownEmpty').hidden = has; if (!has) { setChip('st-own', 'none', '데이터 부족'); return; }
     setChip('st-own', 'real', '실제 공개 리뷰');
     const model = (o.providers || []).map(plabel).join(', ') || '채택 모델';
-    $('ownNote').textContent = '밀크터치 공식몰 상품 사용후기 게시판에서 최신화할 때마다 새 리뷰만 모아, 아래 평가에서 채택한 ' + model + '로 감성과 주제를 나눈 집계입니다. 리뷰 원문과 근거 인용은 이 컴퓨터에만 두고 화면에는 숫자만 보여 줍니다.';
+    $('ownNote').textContent = '성분에디터 공식몰 리뷰 게시판에서 최신화할 때마다 새 리뷰만 모아, 아래 평가에서 채택한 ' + model + '로 감성과 주제를 나눈 집계입니다. 리뷰 원문과 근거 인용은 이 컴퓨터에만 두고 화면에는 숫자만 보여 줍니다.';
     const ch = o.channels || {};
     src('srcOwn', [['출처', link(o.store + '(' + o.source.replace('https://', '') + ')', o.source)], ['내용', '작성자가 고른 별점, 작성일, 상품, 리뷰 본문. 작성자 이름과 첨부 사진은 저장하지 않습니다. 네이버페이 구매평 ' + fmt(ch.naverpay || 0) + '건, 공식몰 직접 작성 ' + fmt(ch.store || 0) + '건.'], ['갱신', '최신화 버튼을 누를 때마다 새 리뷰만 추가하고, 이미 분석한 리뷰는 다시 분석하지 않습니다. 마지막 실행 ' + short(o.generated_at) + '.']]);
     const cover = o.monitored_board_total ? o.monitored_kept / o.monitored_board_total : null, q = o.review_queue;
@@ -342,17 +342,17 @@ function reviewsPage() {
     notes.push(note('한국어 리뷰를 별점과 맞춰 본 결과', '별점 4~5점 리뷰 ' + k.high + '건 중 부정으로 읽은 것 ' + (k.high - k.high_not_negative) + '건, 1~2점 리뷰 ' + k.low + '건 중 긍정으로 읽은 것 ' + (k.low - k.low_not_positive) + '건입니다. 모델 평가는 영어 리뷰로 했고 낮은 별점 리뷰가 아직 적어, 한국어 정확도는 사람 검토가 쌓인 뒤 따로 잽니다.', k.low < 10 ? 'warn' : ''));
     $('ownNotes').replaceChildren(...notes);
     table('ownTable', ['상품', '구분', '모은 리뷰', '게시판 표시', '작성자 별점 평균', '긍정', '복합', '부정', '중립', '많이 칭찬한 주제', '많이 지적한 주제', '최근 작성일'],
-      o.groups.map(g => [shortName(g), g.monitored ? '모니터링' : pill('기타 상품', 'neutral'), fmt(g.kept), g.board_total == null ? '—' : fmt(g.board_total), g.star_mean == null ? '—' : g.star_mean.toFixed(1), ...sents(g), top(g, 'positive'), top(g, 'negative'), g.last_day || '—']), {name: 'milktouch-review-agent', wide: [0]});
+      o.groups.map(g => [shortName(g), g.monitored ? '모니터링' : pill('기타 상품', 'neutral'), fmt(g.kept), g.board_total == null ? '—' : fmt(g.board_total), g.star_mean == null ? '—' : g.star_mean.toFixed(1), ...sents(g), top(g, 'positive'), top(g, 'negative'), g.last_day || '—']), {name: 'sungboon-review-agent', wide: [0]});
     const choices = o.groups.filter(g => g.analysed);
     opt('ownProduct', [['ALL', '전체 상품'], ...choices.map(g => [g.product_no, shortName(g)])]);
-    const topicRows = fresh => { const g = choices.find(x => x.product_no === $('ownProduct').value); table('ownTopics', ['주제', '언급 리뷰', '긍정', '부정', '중립'], (g ? g.topics : o.topics).slice().sort((a, b) => b.mentions - a.mentions).map(t => [t.label, t.mentions, t.positive, t.negative, t.neutral]), {name: 'milktouch-review-topics', fresh}); };
+    const topicRows = fresh => { const g = choices.find(x => x.product_no === $('ownProduct').value); table('ownTopics', ['주제', '언급 리뷰', '긍정', '부정', '중립'], (g ? g.topics : o.topics).slice().sort((a, b) => b.mentions - a.mentions).map(t => [t.label, t.mentions, t.positive, t.negative, t.neutral]), {name: 'sungboon-review-topics', fresh}); };
     $('ownProduct').onchange = () => topicRows(true); topicRows(false);
   };
   const own0 = read('d-own'); ownView(own0);
   getJSON('/api/own-reviews', 'own-reviews.json').then(d => { if (d?.origin === 'OWN_STORE_REVIEWS' && (!own0 || d.generated_at > own0.generated_at)) ownView(d); });
   youtubeView(null); getJSON('/api/youtube', 'youtube.json').then(d => { if (d?.origin === 'YOUTUBE_COMMENTS') youtubeView(d); });
   const ds = ins.dataset;
-  $('insightsNote').textContent = '세포라 미국·캐나다 스킨케어 8개 상품의 리뷰 ' + fmt(ins.n) + '건을 아래 평가에서 채택한 ' + plabel(ins.provider) + '로 분석한 집계입니다. 밀크터치 고객 리뷰가 아니라, 승인 리뷰를 받기 전에 에이전트를 실제 해외 리뷰에 돌려 본 결과입니다. 리뷰 원문과 근거 인용은 약관상 공개하지 않고 로컬에만 둡니다.';
+  $('insightsNote').textContent = '세포라 미국·캐나다 스킨케어 8개 상품의 리뷰 ' + fmt(ins.n) + '건을 아래 평가에서 채택한 ' + plabel(ins.provider) + '로 분석한 집계입니다. 성분에디터 고객 리뷰가 아니라, 승인 리뷰를 받기 전에 에이전트를 실제 해외 리뷰에 돌려 본 결과입니다. 리뷰 원문과 근거 인용은 약관상 공개하지 않고 로컬에만 둡니다.';
   src('srcInsights', [['출처', link(ds.provider + ', 허깅페이스 공개 데이터셋', ds.source)], ['내용', '리뷰 작성자가 고른 별점·추천 여부와 본문. 작성일 ' + ds.dates.join('부터 ') + '까지, 상품당 50건.'], ['판본', ds.edition + ', 파일 해시 ' + ds.sha256.slice(0, 12)], ['갱신', '특정일 표본이라 갱신되지 않습니다.']]);
   const q = ins.review_queue, grounded = ins.aspects_proposed - ins.aspects_dropped;
   $('insightFigs').replaceChildren(
@@ -365,7 +365,7 @@ function reviewsPage() {
     const share = g => g.ok ? Math.round(100 * ((g.sentiments || {})['긍정'] || 0) / g.ok) + '%' : '—';
     const inc = pdrn.incentive.incentivized, non = pdrn.incentive.not_incentivized;
     $('insightNotes').replaceChildren(note('PDRN 앰플: 칭찬은 ' + top(pdrn, 'positive') + ', 불만은 ' + top(pdrn, 'negative'),
-      '밀크터치도 PDRN 크림·토너를 팔고 있어 같은 성분 제품에 해외 고객이 무엇을 말하는지 참고할 수 있습니다. 다만 ' + pdrn.n + '건 중 ' + inc.n + '건이 체험·대가 제공 표기 리뷰이고, 긍정 비율은 체험 표기 ' + share(inc) + ', 표기 없음 ' + share(non) + '(' + non.n + '건)입니다. 표기 없는 리뷰가 적어 차이를 단정하지 않습니다.'));
+      '성분에디터도 핑크 PDRN 앰플·크림을 팔고 있어 같은 성분 제품에 해외 고객이 무엇을 말하는지 참고할 수 있습니다. 다만 ' + pdrn.n + '건 중 ' + inc.n + '건이 체험·대가 제공 표기 리뷰이고, 긍정 비율은 체험 표기 ' + share(inc) + ', 표기 없음 ' + share(non) + '(' + non.n + '건)입니다. 표기 없는 리뷰가 적어 차이를 단정하지 않습니다.'));
   }
   table('insightTable', ['브랜드', '상품', '분석', '긍정', '복합', '부정', '중립', '가장 많은 칭찬', '가장 많은 불만', '사람 검토'], ins.groups.map(g => [g.brand, g.name, g.ok + '/' + g.n, ...sents(g), top(g, 'positive'), top(g, 'negative'), g.review]), {name: 'overseas-review-agent', wide: [1]});
   opt('insightBrand', ins.groups.map(g => [g.product, g.brand])); if (pdrn) $('insightBrand').value = pdrn.product;
@@ -544,7 +544,7 @@ function briefingPage() {
     const art = el('article', undefined, 'card'); art.dataset.state = cardState(c); if (!c.active) art.classList.add('inactive');
     const head = el('div', undefined, 'card-head');
     head.append(pill(c.label), pill(SCOPE[c.scope] || c.scope, 'neutral'), chip(c.decision ? DECIDE_TONE[c.decision.decision] : 'none', c.decision ? c.decision.label : '검토 대기'));
-    if (!c.active) head.append(pill('최근 최신화에서는 기준 아래', 'unknown'));
+    if (!c.active) head.append(pill(/:milktouch-/.test(c.id) ? '2026-12-10 전 자사(밀크터치) 카드' : '최근 최신화에서는 기준 아래', 'unknown'));
     art.append(head, el('h3', c.title), el('p', c.summary));
     const act = el('p', undefined, 'act'); act.append(el('b', '제안'), ' ' + c.action); art.append(act);
     const facts = el('dl', undefined, 'facts');
@@ -562,7 +562,7 @@ function briefingPage() {
     if (!data) { $('cardsEmpty').hidden = false; $('cardsEmpty').replaceChildren(emptyBox('브리핑 대기', '아직 만든 브리핑이 없습니다. 최신화 버튼을 누르면 이번 주 카드를 만듭니다.')); return; }
     const week = data.cards.filter(c => c.week === data.week), counts = {pending: 0, approve: 0, hold: 0, reject: 0};
     week.forEach(c => counts[cardState(c)]++);
-    $('briefTitle').textContent = '기존 브리핑 사례 · ' + data.week.replace('-W', '년 ') + '주차';
+    $('briefTitle').textContent = '이번 주 브리핑 · ' + data.week.replace('-W', '년 ') + '주차';
     $('cardsNote').textContent = data.base_day + ' 관측 기준입니다. 카드마다 숫자는 코드가 계산했고, 승인한 카드만 확정 인사이트로 쌓입니다.';
     const last = (data.runs || []).at(-1) || {};
     setChip('st-cards', counts.pending ? 'none' : 'real', counts.pending ? '검토 대기 ' + counts.pending + '장' : '이번 주 판단 완료');
