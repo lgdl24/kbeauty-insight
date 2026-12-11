@@ -27,14 +27,14 @@
   <dl class="figs" id="marketCoverage"></dl>
   <p class="fine" id="marketLast"></p>
   <div class="scroll"><table id="marketSignals"></table></div>
-  <div class="filters"><label>시계열 선택<select id="marketSeries"></select></label></div>
-  <div class="scroll"><table id="marketHistory"></table></div>
+  <details class="fold"><summary>날짜별 관측값 표 <span class="n" id="marketHistoryN"></span></summary><div class="body"><div class="filters" style="margin-top:12px"><label>시계열 선택<select id="marketSeries"></select></label></div><div class="scroll"><table id="marketHistory"></table></div></div></details>
   <p class="fine">공개판은 GitHub Actions의 오픈 API 갱신 파일만 읽습니다. 로컬 운영자의 승인 데이터 및 리뷰 원문은 발행되지 않습니다.</p>
 </section>
 <section class="sec" id="market-products">
   <div class="sec-head"><h2>한국 공식몰 상품 관측</h2><span class="st real" id="st-market-products">실제 공개 데이터</span></div>
   <p class="sub">성분에디터 한국 공식몰(sungboon.com) 상품 10개의 표시 가격, 재고, 평점, 리뷰 수를 매일 읽습니다. 쿠폰·적립금·증정은 표시가에 없어 실제 결제가와 다를 수 있습니다. 미국 채널 가격·리뷰는 허용된 원천을 확보하기 전까지 미연결입니다.</p>
-  <div class="scroll"><table id="marketProductTable"></table></div>
+  <dl class="figs" id="marketProductFigs"></dl>
+  <details class="fold"><summary>상품별 가격·재고·평점 표 <span class="n" id="marketProductN"></span></summary><div class="body"><div class="scroll"><table id="marketProductTable"></table></div></div></details>
   <p class="fine" id="marketProductNote"></p>
 </section>
 <section class="sec" id="market-next">

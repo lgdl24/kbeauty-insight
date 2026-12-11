@@ -50,6 +50,7 @@ function bar(node, empty) {
   const wrap = node.closest('.scroll'); if (!wrap) return; let tb = wrap.previousElementSibling;
   if (!tb || !tb.classList.contains('tbar')) { tb = el('div', undefined, 'tbar'); const b = el('button', 'CSV 내려받기', 'ghost'); b.type = 'button'; b.addEventListener('click', () => csv(node)); tb.append(el('span'), b); wrap.before(tb); }
   tb.firstChild.textContent = node._rows.length ? node._rows.length + '행' : (empty || '해당 조건의 데이터가 없습니다');
+  document.querySelectorAll(`[data-n="${node.id}"]`).forEach(n => { n.textContent = node._rows.length + '행'; });
 }
 function csvFile(name, head, rows) {
   const esc = v => '"' + cellText(v).replace(/"/g, '""') + '"';
@@ -71,6 +72,38 @@ function segment(id, onPick) {
   requestAnimationFrame(() => moveThumb(seg)); if (document.fonts) document.fonts.ready.then(() => moveThumb(seg));
   addEventListener('resize', () => moveThumb(seg));
   return {set: v => { const b = seg.querySelector(`[data-v="${v}"]`); if (b) pick(b); }};
+}
+
+/* Tabs: buttons carry data-v = the id of their panel. A link to the panel or to anything inside it opens that tab. */
+function tabs(id, onShow) {
+  const list = $(id); if (!list) return null;
+  const btns = [...list.querySelectorAll('[data-v]')], panel = b => $(b.dataset.v), seg = list.classList.contains('seg');
+  list.setAttribute('role', 'tablist');
+  btns.forEach(b => { b.setAttribute('role', 'tab'); b.id = b.id || 'tab-' + b.dataset.v; b.setAttribute('aria-controls', b.dataset.v); const p = panel(b); p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', b.id); });
+  const show = (b, how = {}) => {
+    btns.forEach(x => { const on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; panel(x).hidden = !on; });
+    if (seg) moveThumb(list);
+    if (how.focus) b.focus();
+    if (how.remember) history.replaceState(null, '', '#' + b.dataset.v);
+    if (onShow) onShow(b.dataset.v);
+  };
+  btns.forEach(b => b.addEventListener('click', () => show(b, {remember: true})));
+  list.addEventListener('keydown', e => {
+    const i = btns.indexOf(document.activeElement); if (i < 0) return;
+    const j = {ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: btns.length - 1}[e.key]; if (j === undefined) return;
+    e.preventDefault(); show(btns[(j + btns.length) % btns.length], {focus: true, remember: true});
+  });
+  const fromHash = () => {
+    const h = decodeURIComponent(location.hash.slice(1)); if (!h) return false;
+    const b = btns.find(x => x.dataset.v === h) || btns.find(x => panel(x).querySelector('#' + CSS.escape(h))); if (!b) return false;
+    show(b); const target = b.dataset.v === h ? (panel(b).closest('.sec') || list) : $(h);
+    requestAnimationFrame(() => target.scrollIntoView({block: 'start'}));
+    return true;
+  };
+  addEventListener('hashchange', fromHash);
+  if (!fromHash()) show(btns.find(b => b.getAttribute('aria-selected') === 'true') || btns[0]);
+  if (seg) { requestAnimationFrame(() => moveThumb(list)); if (document.fonts) document.fonts.ready.then(() => moveThumb(list)); addEventListener('resize', () => moveThumb(list)); }
+  return {show: v => { const b = btns.find(x => x.dataset.v === v); if (b) show(b); }, refresh: () => seg && moveThumb(list)};
 }
 
 /* Line chart: one series in focus (accent), the rest as grey context, crosshair tooltip. */
@@ -149,6 +182,7 @@ function wireRefresh() {
     } catch { done('서버에 연결하지 못했습니다', false); }
   });
 }
+function tabInView() { const t = document.querySelector('.tabs'), a = t && t.querySelector('[aria-current="page"]'); if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2; }
 function wireCopy() { document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => { const u = new URL(location.href); u.hash = b.dataset.copy; try { await navigator.clipboard.writeText(u.href); toast('이 섹션 링크를 복사했습니다'); } catch { toast(u.href); } })); }
 
 // Ingredient labels; the release's own topics replace this default.
@@ -279,7 +313,44 @@ function competitionPage() {
 // Sungboon Editor channels without an open, permitted feed; review text arrives only as an approved export.
 const FEEDS = ['Amazon US 성분에디터', 'TikTok Shop US 성분에디터', '올리브영 KR 성분에디터'];
 let liveData = null;
+/* Reaction per product: one bar of review sentiment shares, then the most praised and the most criticised topic. */
+const SENT = [['긍정', 'pos'], ['복합', 'mix'], ['중립', 'neu'], ['부정', 'neg']];
+function sentBar(s) {
+  const bar = el('span', undefined, 'sbar'), parts = SENT.map(([k, c]) => [k, c, (s || {})[k] || 0]), label = parts.map(([k, , v]) => k + ' ' + v + '건').join(', ');
+  bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', label); bar.title = label;
+  for (const [, c, v] of parts) if (v) { const i = el('i', undefined, c); i.style.flexGrow = v; bar.append(i); }
+  return bar;
+}
+function reactList(box, rows, rest, restLabel) {
+  const legend = el('div', undefined, 'react-legend'); SENT.forEach(([k, c]) => { const sp = el('span'); sp.append(el('i', undefined, c), k); legend.append(sp); });
+  const head = el('div', undefined, 'react react-h'); ['상품', '리뷰 감성 비율', '분석 리뷰 · 별점', '많이 칭찬한 주제', '많이 지적한 주제'].forEach(t => head.append(el('span', t)));
+  const line = r => {
+    const d = el('div', undefined, 'react'), nm = el('span', r.name, 'nm'), sm = el('small', r.sub || ''); sm.title = r.sub || ''; sm.append(el('span', (r.sub ? ' · ' : '') + r.meta, 'mm')); nm.append(sm);
+    const pr = el('span', undefined, 'pr'), cn = el('span', undefined, 'cn' + (r.hot ? ' hot' : '')); pr.append(el('span', '칭찬', 'lb'), r.praise); cn.append(el('span', '지적', 'lb'), r.complaint);
+    d.append(nm, sentBar(r.s), el('span', r.meta, 'meta'), pr, cn); return d;
+  };
+  const list = el('div', undefined, 'reacts'); list.append(head, ...rows.map(line));
+  const out = [legend, list];
+  if (rest && rest.length) { const det = el('details', undefined, 'more'); det.append(el('summary', restLabel), ...rest.map(line)); out.push(det); }
+  box.replaceChildren(...out);
+}
+/* Topics as diverging bars: negative mentions to the left of the centre line, positive to the right. */
+function topicBars(box, topics) {
+  const rows = (topics || []).filter(t => t.mentions > 0).slice().sort((a, b) => b.mentions - a.mentions), max = Math.max(1, ...rows.map(t => Math.max(t.positive, t.negative)));
+  const wrap = el('div', undefined, 'div-bars topic-bars'), axis = el('div', undefined, 'div-axis'), mid = el('span');
+  mid.append(el('span', '← 부정 언급'), el('span', '긍정 언급 →')); axis.append(el('span', '주제'), mid, el('span', '부정 · 긍정 / 전체 언급')); wrap.append(axis);
+  for (const t of rows) {
+    const r = el('div', undefined, 'div-row'), tr = el('div', undefined, 'div-track'), mi = el('i', undefined, 'div-bar minus'), pl = el('i', undefined, 'div-bar plus');
+    mi.style.width = (50 * t.negative / max) + '%'; pl.style.width = (50 * t.positive / max) + '%'; tr.append(mi, pl);
+    tr.title = t.label + ': 긍정 ' + t.positive + ', 부정 ' + t.negative + ', 중립 ' + t.neutral;
+    const v = el('span', undefined, 'tv'); v.append(el('b', String(t.negative), 'n-neg'), ' · ', el('b', String(t.positive), 'n-pos'), ' / ' + t.mentions);
+    r.append(el('span', t.label), tr, v); wrap.append(r);
+  }
+  box.replaceChildren(rows.length ? wrap : emptyBox('데이터 부족', '이 상품은 아직 주제로 나눈 리뷰가 없습니다.'));
+  if (rows.length) { if (motion) requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('in'))); else wrap.classList.add('in'); }
+}
 function reviewsPage() {
+  tabs('revTabs'); $('ovWait').textContent = 'YouTube · 판매 채널 ' + FEEDS.length + '곳';
   const site = read('d-site'), ev = read('d-eval'), ins = read('d-ins'), recheck = read('d-recheck'); liveHeader(site);
   const cur = () => liveData || read('d-live');
   function daily() {
@@ -322,7 +393,7 @@ function reviewsPage() {
   // Sungboon Editor store reviews kept on this machine. Counts only; review text and quotes stay local.
   const ownView = o => {
     const has = !!(o && o.kept > 0);
-    $('ownEmpty').hidden = has; if (!has) { setChip('st-own', 'none', '데이터 부족'); return; }
+    $('ownEmpty').hidden = has; if (!has) { setChip('st-own', 'none', '데이터 부족'); $('ovOwn').textContent = '데이터 부족'; return; }
     setChip('st-own', 'real', '실제 공개 리뷰');
     const model = (o.providers || []).map(plabel).join(', ') || '채택 모델';
     $('ownNote').textContent = '성분에디터 공식몰 리뷰 게시판에서 최신화할 때마다 새 리뷰만 모아, 아래 평가에서 채택한 ' + model + '로 감성과 주제를 나눈 집계입니다. 리뷰 원문과 근거 인용은 이 컴퓨터에만 두고 화면에는 숫자만 보여 줍니다.';
@@ -342,11 +413,17 @@ function reviewsPage() {
     if (partial.length) notes.push(note('일부만 확보한 상품 ' + partial.length + '개', partial.map(g => shortName(g) + ' ' + g.board_total + '건 중 ' + g.kept + '건').join(', ') + '. 리뷰 목록의 다음 페이지는 robots.txt가 막고 있어 최신 15건만 읽었습니다. 앞으로 올라오는 리뷰는 최신화할 때마다 빠짐없이 쌓입니다.', 'warn'));
     notes.push(note('한국어 리뷰를 별점과 맞춰 본 결과', '별점 4~5점 리뷰 ' + k.high + '건 중 부정으로 읽은 것 ' + (k.high - k.high_not_negative) + '건, 1~2점 리뷰 ' + k.low + '건 중 긍정으로 읽은 것 ' + (k.low - k.low_not_positive) + '건입니다. 모델 평가는 영어 리뷰로 했고 낮은 별점 리뷰가 아직 적어, 한국어 정확도는 사람 검토가 쌓인 뒤 따로 잽니다.', k.low < 10 ? 'warn' : ''));
     $('ownNotes').replaceChildren(...notes);
+    $('ovOwn').textContent = '리뷰 ' + fmt(o.kept) + '건';
+    $('ovOwnNote').textContent = '최근 7일 ' + fmt(o.last_7_days) + '건' + (worst && worst.t.negative >= 2 ? ' · 불만 최다 ' + shortName(worst.g) + ' ' + worst.t.label : '');
+    const negTop = g => Math.max(0, ...(g.topics || []).map(t => t.negative)), hotOwn = Math.max(2, ...o.groups.map(negTop));
+    const ownRow = g => ({name: shortName(g), sub: g.kind + (g.monitored ? '' : ' · 기타 상품'), s: g.sentiments, meta: fmt(g.analysed || 0) + '건 · ' + (g.star_mean == null ? '—' : '★' + g.star_mean.toFixed(1)), praise: top(g, 'positive'), complaint: top(g, 'negative'), hot: negTop(g) >= hotOwn});
+    const byCount = (a, b) => (b.analysed || 0) - (a.analysed || 0), others = o.groups.filter(g => !g.monitored && g.analysed).sort(byCount);
+    reactList($('ownReact'), o.groups.filter(g => g.monitored).sort(byCount).map(ownRow), others.map(ownRow), '모니터링 밖 상품 ' + others.length + '개 더 보기');
     table('ownTable', ['상품', '구분', '모은 리뷰', '게시판 표시', '작성자 별점 평균', '긍정', '복합', '부정', '중립', '많이 칭찬한 주제', '많이 지적한 주제', '최근 작성일'],
       o.groups.map(g => [shortName(g), g.monitored ? '모니터링' : pill('기타 상품', 'neutral'), fmt(g.kept), g.board_total == null ? '—' : fmt(g.board_total), g.star_mean == null ? '—' : g.star_mean.toFixed(1), ...sents(g), top(g, 'positive'), top(g, 'negative'), g.last_day || '—']), {name: 'sungboon-review-agent', wide: [0]});
     const choices = o.groups.filter(g => g.analysed);
     opt('ownProduct', [['ALL', '전체 상품'], ...choices.map(g => [g.product_no, shortName(g)])]);
-    const topicRows = fresh => { const g = choices.find(x => x.product_no === $('ownProduct').value); table('ownTopics', ['주제', '언급 리뷰', '긍정', '부정', '중립'], (g ? g.topics : o.topics).slice().sort((a, b) => b.mentions - a.mentions).map(t => [t.label, t.mentions, t.positive, t.negative, t.neutral]), {name: 'sungboon-review-topics', fresh}); };
+    const topicRows = fresh => { const g = choices.find(x => x.product_no === $('ownProduct').value); topicBars($('ownTopicBars'), g ? g.topics : o.topics); table('ownTopics', ['주제', '언급 리뷰', '긍정', '부정', '중립'], (g ? g.topics : o.topics).slice().sort((a, b) => b.mentions - a.mentions).map(t => [t.label, t.mentions, t.positive, t.negative, t.neutral]), {name: 'sungboon-review-topics', fresh}); };
     $('ownProduct').onchange = () => topicRows(true); topicRows(false);
   };
   const own0 = read('d-own'); ownView(own0);
@@ -368,9 +445,11 @@ function reviewsPage() {
     $('insightNotes').replaceChildren(note('PDRN 앰플: 칭찬은 ' + top(pdrn, 'positive') + ', 불만은 ' + top(pdrn, 'negative'),
       '성분에디터도 핑크 PDRN 앰플·크림을 팔고 있어 같은 성분 제품에 해외 고객이 무엇을 말하는지 참고할 수 있습니다. 다만 ' + pdrn.n + '건 중 ' + inc.n + '건이 체험·대가 제공 표기 리뷰이고, 긍정 비율은 체험 표기 ' + share(inc) + ', 표기 없음 ' + share(non) + '(' + non.n + '건)입니다. 표기 없는 리뷰가 적어 차이를 단정하지 않습니다.'));
   }
+  const negIns = g => Math.max(0, ...g.topics.map(t => t.negative)), hotIns = Math.max(2, ...ins.groups.map(negIns));
+  reactList($('insightReact'), ins.groups.slice().sort((a, b) => a.brand.localeCompare(b.brand)).map(g => ({name: g.brand, sub: g.name, s: g.sentiments, meta: fmt(g.ok) + '건 · 4~5점 ' + Math.round(100 * ((g.stars || {})['4~5점'] || 0) / (g.ok || 1)) + '%', praise: top(g, 'positive'), complaint: top(g, 'negative'), hot: negIns(g) >= hotIns})));
   table('insightTable', ['브랜드', '상품', '분석', '긍정', '복합', '부정', '중립', '가장 많은 칭찬', '가장 많은 불만', '사람 검토'], ins.groups.map(g => [g.brand, g.name, g.ok + '/' + g.n, ...sents(g), top(g, 'positive'), top(g, 'negative'), g.review]), {name: 'overseas-review-agent', wide: [1]});
   opt('insightBrand', ins.groups.map(g => [g.product, g.brand])); if (pdrn) $('insightBrand').value = pdrn.product;
-  const topics = fresh => { const g = ins.groups.find(r => r.product === $('insightBrand').value); table('insightTopics', ['주제', '언급 리뷰', '긍정', '부정', '중립'], g.topics.slice().sort((a, b) => b.mentions - a.mentions).map(t => [t.label, t.mentions, t.positive, t.negative, t.neutral]), {name: 'overseas-review-topics', fresh}); };
+  const topics = fresh => { const g = ins.groups.find(r => r.product === $('insightBrand').value); topicBars($('insightTopicBars'), g.topics); table('insightTopics', ['주제', '언급 리뷰', '긍정', '부정', '중립'], g.topics.slice().sort((a, b) => b.mentions - a.mentions).map(t => [t.label, t.mentions, t.positive, t.negative, t.neutral]), {name: 'overseas-review-topics', fresh}); };
   $('insightBrand').addEventListener('change', () => topics(true)); topics(false);
   // Model comparison against thresholds fixed before the run.
   const sm = ev.sample, chosen = ev.providers.find(r => r.provider === ev.adopted);
@@ -386,7 +465,12 @@ function reviewsPage() {
   $('modelDecision').replaceChildren(note(ev.decision, others.map(r => r.label + (fails(r).length ? '는 ' + fails(r).join(', ') + ' 기준에 못 미쳤습니다' : '도 모두 통과했지만 더 비쌉니다')).join('. ') + '. 규칙 기반 방식은 ' + fails(ev.providers.find(r => r.provider === 'rules')).join(', ') + ' 기준에 못 미쳤습니다.'));
   const shortKey = {coverage: '완료율', grounding: '인용', polarity: '정확도', opposite: '반대 오류', stability: '재실행', cost_per_1k: '비용'};
   const verdict = r => { const f = Object.entries(r.pass).filter(([, ok]) => !ok).map(([k]) => shortKey[k] || k); return r.provider === ev.adopted ? pill('채택', '') : f.length ? pill('미달: ' + f.join(', '), 'bad') : pill('통과', 'neutral'); };
-  table('modelTable', ['방식', '분석 완료', '근거 인용 일치', '평점 방향 정확도', '반대 방향 오류', '재실행 감성 일치', '1천 건당 비용', '리뷰당 처리 시간', '판정'], ev.providers.map(r => { const m = r.metrics; return [r.label, pct(m.coverage), pct(m.grounding), pct(m.polarity), pct(m.opposite), pct(m.stability), usd(m.cost_per_1k), m.seconds_per_review.toFixed(2) + '초', verdict(r)]; }), {name: 'review-model-evaluation', wide: [8]});
+  // Scorecard: each criterion column carries its threshold, and a value that misses it is marked.
+  const thr = Object.fromEntries(ev.thresholds.map(t => [t.key, (t.op === '>=' ? '≥' : '≤') + (t.key === 'cost_per_1k' ? usd(t.value) : pct(t.value, 0))]));
+  const cols = [['coverage', '분석 완료', m => pct(m.coverage)], ['grounding', '근거 인용 일치', m => pct(m.grounding)], ['polarity', '평점 방향 정확도', m => pct(m.polarity)], ['opposite', '반대 방향 오류', m => pct(m.opposite)], ['stability', '재실행 감성 일치', m => pct(m.stability)], ['cost_per_1k', '1천 건당 비용', m => usd(m.cost_per_1k)]];
+  table('modelTable', ['방식', ...cols.map(([k, l]) => l + (thr[k] ? ' ' + thr[k] : '')), '리뷰당 처리 시간', '판정'], ev.providers.map(r => [r.label, ...cols.map(([k, , f]) => r.pass[k] === false ? pill(f(r.metrics), 'bad') : f(r.metrics)), r.metrics.seconds_per_review.toFixed(2) + '초', verdict(r)]), {name: 'review-model-evaluation'});
+  $('ovModel').textContent = chosen ? chosen.label + ' 채택' : '채택 없음';
+  $('ovModelNote').textContent = chosen ? '평점 방향 정확도 ' + pct(chosen.metrics.polarity) + ' · 기준 ' + ev.thresholds.length + '개 통과 · 정적 표본' : '여섯 기준을 모두 넘은 모델이 없습니다';
   table('thresholdTable', ['기준', '값', '이유'], ev.thresholds.map(t => [t.label, (t.op === '>=' ? '' : '') + (t.key === 'cost_per_1k' ? usd(t.value) : pct(t.value, 0)) + (t.op === '>=' ? ' 이상' : ' 이하'), t.why]), {name: 'review-model-thresholds', wide: [2]});
   const llm = ev.agreement.filter(a => a.a !== 'rules' && a.b !== 'rules').map(a => a.topic_jaccard), rul = ev.agreement.filter(a => a.a === 'rules').map(a => a.topic_jaccard);
   const span = xs => pct(Math.min(...xs), 0) + '~' + pct(Math.max(...xs), 0);
@@ -399,6 +483,7 @@ function reviewsPage() {
 
 /* ---------------------------------------------------------------- 데이터 운영 */
 function operationsPage() {
+  tabs('afSeg', v => { if (v === 'af-runs') moveThumb($('statusSeg')); });
   let data = read('d-live'); const bi = read('d-bi'), ops = bi.ops, native = ops.native_verification;
   header({collected_at: Object.values(data.operations).map(v => v.fetched_at).sort().at(-1), published_at: data.published_at});
   const okSources = Object.values(data.operations).filter(v => v.status !== 'ERROR').length, tests = data.checks.filter(r => r.status === 'pass' || r.status === 'fail' || r.status === 'error');
@@ -416,6 +501,19 @@ function operationsPage() {
     const rows = Object.entries(data.operations);
     table('sourceOps', ['원천과 대상', '최근 상태', '실제 요청 시각', '마지막 성공', '수신 행', '신규 키', '정정'], rows.map(([key, r]) => [key, pill(({OK: '수집 성공', ERROR: '실패', NO_OBSERVATIONS: '조회 성공, 기록 없음'})[r.status] || r.status, r.status === 'ERROR' ? 'bad' : r.status === 'NO_OBSERVATIONS' ? 'unknown' : ''), time(r.fetched_at), time(r.last_success_at), r.observations, r.added, r.changed]), {name: 'collection-status'});
     const ok = rows.filter(([, r]) => r.status === 'OK').length;
+    // One square per source, grouped by where it comes from: problems stand out before the table is opened.
+    const GROUP = k => k.startsWith('ownstore/sungboon') ? '성분에디터 공식몰' : k.startsWith('ownstore/') ? '경쟁 브랜드 공식몰' : ({wiki: '위키백과 성분 조회', catalog: 'Open Beauty Facts 카탈로그', product_html: 'Open Beauty Facts 상품 페이지', prices: 'Open Prices 가격 기록'})[k.split('/')[0]] || k.split('/')[0];
+    const TONE = {OK: 'real', NO_OBSERVATIONS: 'pending', ERROR: 'bad'}, SAY = {OK: '수집 성공', NO_OBSERVATIONS: '조회 성공, 기록 없음', ERROR: '실패'}, groups = {};
+    ['성분에디터 공식몰', '경쟁 브랜드 공식몰', '위키백과 성분 조회'].forEach(g => { groups[g] = []; });
+    rows.forEach(([k, r]) => (groups[GROUP(k)] = groups[GROUP(k)] || []).push([k, r]));
+    Object.keys(groups).forEach(g => { if (!groups[g].length) delete groups[g]; });
+    $('sourceHealth').replaceChildren(...Object.entries(groups).map(([g, rs]) => {
+      const box = el('div', undefined, 'hg'), dots = el('span', undefined, 'hdots'), good = rs.filter(([, r]) => r.status === 'OK').length;
+      rs.forEach(([k, r]) => { const i = el('i', undefined, 'dot ' + (TONE[r.status] || 'pending')); i.title = k + ' · ' + (SAY[r.status] || r.status); dots.append(i); });
+      box.append(el('span', g, 'nm'), dots, el('span', good + '/' + rs.length, 'n')); return box;
+    }));
+    const issues = rows.filter(([, r]) => r.status !== 'OK'), byState = s => issues.filter(([, r]) => r.status === s).map(([k]) => k);
+    $('sourceIssues').replaceChildren(...(issues.length ? [note('확인할 원천 ' + issues.length + '개', [byState('ERROR').length ? '실패 ' + byState('ERROR').join(', ') + ': 직전 값을 유지했습니다.' : '', byState('NO_OBSERVATIONS').length ? '조회는 됐지만 기록이 없는 원천 ' + byState('NO_OBSERVATIONS').join(', ') + '. 0원이나 0건이 아니라 그 원천에 데이터가 없다는 뜻입니다.' : ''].filter(Boolean).join(' '), byState('ERROR').length ? 'bad' : 'warn')] : [note('모든 원천이 응답했습니다', '최근 실행에서 원천 ' + rows.length + '개가 모두 수집에 성공했습니다.')]));
     $('sourceNote').textContent = '원천 ' + rows.length + '개 중 수집 성공 ' + ok + '개. dbt 모델 ' + data.checks.filter(r => r.status === 'success').length + '개 성공, SQL 품질 검사 ' + data.checks.filter(r => r.status === 'pass').length + '개 통과. 실행 ID ' + data.run_id + ', 발행 ' + time(data.published_at) + '.';
   }
   sources();
@@ -439,6 +537,7 @@ function operationsPage() {
   runs(false);
   if (native) {
     table('recoveryTable', ['시나리오', '기대 상태', '실제 상태', '검증'], native.dag_states.map(r => [r.scenario, trans(r.expected_state), trans(r.actual_state), badge(r.actual_state === r.expected_state ? 'SUCCESS' : 'FAILED')]), {name: 'airflow-recovery'});
+    $('nRecovery').textContent = native.dag_states.filter(r => r.actual_state === r.expected_state).length + '/' + native.dag_states.length;
     $('recoveryNote').replaceChildren(note('검증 결과', '실제 재시도 ' + native.retry_attempts.join(', ') + '. 이전 릴리스 보존 ' + (native.previous_release_preserved ? '확인' : '미확인') + ', 공개 마트 ' + native.public_marts_unchanged + '개 해시 유지.'));
   }
   freshLive(data).then(d => { if (d) { data = d; sources(); header({collected_at: Object.values(data.operations).map(v => v.fetched_at).sort().at(-1), published_at: data.published_at}); } });
@@ -494,46 +593,71 @@ const WRITER = {ai: 'AI 작성 · 숫자 검사 통과', template: '자동 문�
 const DECIDE_TONE = {approve: 'real', hold: 'none', reject: 'bad'};
 function topic(word) { const c = String(word).trim().slice(-1).charCodeAt(0); return word + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '은' : '는'); }
 function factValue(v) { return Array.isArray(v) ? (v.length ? v.join(', ') : '없음') : typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : v ?? '확인 불가'; }
+/* The one number to look at on a closed card, with its comparison. Everything else stays in the card's facts. */
+const KEY_FACT = {
+  discount_gap: f => [num(f.gap_pp, 1) + '%p', '자사 ' + num(f.own_avg_discount_pct, 1) + '% · 경쟁 ' + num(f.competitor_avg_discount_pct, 1) + '%'],
+  review_pace: f => ['7일 ' + num(f.new_reviews_last_7_days) + '건', '앞선 28일 주 평균 ' + num(f.weekly_average_prior_28_days, 1) + '건'],
+  discount_shift: f => [(f.change_pp > 0 ? '+' : '') + num(f.change_pp, 1) + '%p', num(f.before_discount_pct, 1) + '% → ' + num(f.after_discount_pct, 1) + '%'],
+  stock_change: f => [f.after, '7일 전 ' + f.before],
+  rating_drop: f => ['−' + num(f.drop, 1) + '점', num(f.before_rating, 1) + ' → ' + num(f.after_rating, 1)],
+  complaint: f => ['부정 ' + num(f.negative_mentions) + '건', f.topic],
+  ingredient_interest: f => [pct(f.change_pct, true), '최근 7일 조회 ' + num(f.last_7_days_views)],
+  youtube_complaint: f => ['부정 ' + num(f.negative_mentions) + '건', f.topic],
+};
+function keyFact(c) { try { const k = KEY_FACT[c.rule] && KEY_FACT[c.rule](c.facts || {}); return k && k[0] != null ? k : null; } catch { return null; } }
 function briefingPage() {
   const site = read('d-site'); liveHeader(site);
-  let data = read('d-brief'), filter = 'all';
-  const cardState = c => c.decision ? c.decision.decision : 'pending';
-  function decideBox(c, art) {
-    const box = el('div', undefined, 'decide'), id = 'note-' + c.id.replace(/[^a-zA-Z0-9]/g, '-');
+  let data = read('d-brief'), filter = 'all', openId, shown = [];
+  const drafts = {}, cardState = c => c.decision ? c.decision.decision : 'pending';
+  const recs = tabs('recSeg', v => { $('recCopy').dataset.copy = v; });
+  function decideBox(c, box) {
+    const id = 'note-' + c.id.replace(/[^a-zA-Z0-9]/g, '-');
     const lab = el('label', '판단 메모(반려할 때는 이유를 꼭 적어 주세요)'); lab.htmlFor = id;
-    const area = el('textarea'); area.id = id; area.rows = 2; area.maxLength = 500; area.value = c.decision?.note || ''; area.disabled = !local;
+    const area = el('textarea'); area.id = id; area.rows = 3; area.maxLength = 500; area.value = drafts[c.id] ?? c.decision?.note ?? ''; area.disabled = !local;
+    area.addEventListener('input', () => { drafts[c.id] = area.value; });
     const row = el('div', undefined, 'decide-row');
     for (const [d, t] of [['approve', '승인'], ['hold', '보류'], ['reject', '반려']]) {
       const b = el('button', t, 'ghost' + (d === 'approve' ? ' primary' : '')); b.type = 'button'; b.disabled = !local;
       b.setAttribute('aria-pressed', String(cardState(c) === d));
       b.addEventListener('click', async () => {
         if (d === 'reject' && !area.value.trim()) { area.focus(); toast('반려 이유를 적어 주세요. 다음 브리핑을 쓸 때 참고합니다'); return; }
-        try { const card = await postJSON('/api/briefing/decision', {card_id: c.id, decision: d, note: area.value}); Object.assign(c, card); toast(t + '으로 남겼습니다'); render(); } catch (e) { toast(e.message); }
+        try {
+          const card = await postJSON('/api/briefing/decision', {card_id: c.id, decision: d, note: area.value}); Object.assign(c, card); delete drafts[c.id];
+          const i = shown.indexOf(c), next = [...shown.slice(i + 1), ...shown.slice(0, i)].find(x => x !== c && cardState(x) === 'pending' && x.active);
+          openId = next ? next.id : null; toast(t + '으로 남겼습니다' + (next ? ' · 다음 검토 대기 카드를 열었습니다' : '')); render(true);
+        } catch (e) { toast(e.message); }
       });
       row.append(b);
     }
     if (!local) row.append(el('span', '판단은 이 컴퓨터에서 서버를 켰을 때만 남길 수 있습니다', 'fine'));
-    box.append(lab, area, row); art.append(box);
+    box.append(lab, area, row);
   }
+  function setOpen(art, on) { art.classList.toggle('open', on); art.querySelector('.card-row').setAttribute('aria-expanded', String(on)); art.querySelector('.card-body').hidden = !on; }
   function cardNode(c) {
-    const art = el('article', undefined, 'card'); art.dataset.state = cardState(c); if (!c.active) art.classList.add('inactive');
-    const head = el('div', undefined, 'card-head');
-    head.append(pill(c.label), pill(SCOPE[c.scope] || c.scope, 'neutral'), chip(c.decision ? DECIDE_TONE[c.decision.decision] : 'none', c.decision ? c.decision.label : '검토 대기'));
-    if (!c.active) head.append(pill(/:milktouch-/.test(c.id) ? '2026-12-10 전 자사(밀크터치) 카드' : '최근 최신화에서는 기준 아래', 'unknown'));
-    art.append(head, el('h3', c.title), el('p', c.summary));
-    const act = el('p', undefined, 'act'); act.append(el('b', '제안'), ' ' + c.action); art.append(act);
+    const open = c.id === openId, art = el('article', undefined, 'card'); art.dataset.state = cardState(c); art.dataset.id = c.id; if (!c.active) art.classList.add('inactive');
+    const bodyId = 'cb-' + c.id.replace(/[^a-zA-Z0-9]/g, '-'), row = el('button', undefined, 'card-row'); row.type = 'button'; row.setAttribute('aria-controls', bodyId);
+    const main = el('span', undefined, 'cr-main'), tags = el('span', undefined, 'card-head');
+    tags.append(pill(c.label), pill(SCOPE[c.scope] || c.scope, 'neutral'));
+    if (!c.active) tags.append(pill(/:milktouch-/.test(c.id) ? '2026-12-10 전 자사(밀크터치) 카드' : '최근 최신화에서는 기준 아래', 'unknown'));
+    main.append(tags, el('span', c.title, 'ttl'));
+    const k = keyFact(c), key = el('span', undefined, 'key'); if (k) key.append(el('b', k[0]), el('small', k[1]));
+    row.append(main, key, chip(c.decision ? DECIDE_TONE[c.decision.decision] : 'none', c.decision ? c.decision.label : '검토 대기'), el('i', undefined, 'cchev'));
+    row.addEventListener('click', () => { const on = !art.classList.contains('open'); $('cardList').querySelectorAll('.card.open').forEach(x => x !== art && setOpen(x, false)); setOpen(art, on); openId = on ? c.id : null; });
+    row.addEventListener('keydown', e => { if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return; const rows = [...$('cardList').querySelectorAll('.card-row')], i = rows.indexOf(row), n = rows[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { e.preventDefault(); n.focus(); } });
+    const body = el('div', undefined, 'card-body'), info = el('div'), side = el('div', undefined, 'decide'); body.id = bodyId;
+    const act = el('p', undefined, 'act'); act.append(el('b', '제안'), ' ' + c.action);
     const facts = el('dl', undefined, 'facts');
-    for (const [k, v] of Object.entries(c.facts)) { const d = el('div'); d.append(el('dt', FACT_LABELS[k] || k), el('dd', factValue(v))); facts.append(d); }
-    art.append(facts);
+    for (const [k2, v] of Object.entries(c.facts)) { const d = el('div'); d.append(el('dt', FACT_LABELS[k2] || k2), el('dd', factValue(v))); facts.append(d); }
     const meta = el('p', undefined, 'fine'); meta.append(WRITER[c.writer] || c.writer);
     if (c.blocked_reason) meta.append(' (' + c.blocked_reason + ')');
     if (c.evidence?.length) { meta.append(' · 근거 '); c.evidence.slice(0, 6).forEach((e, i) => { if (i) meta.append(', '); const a = el('a', e.label); a.href = e.url; a.rel = 'noopener'; meta.append(a); }); if (c.evidence.length > 6) meta.append(' 외 ' + (c.evidence.length - 6) + '개'); }
-    art.append(meta);
-    if (c.decision) { const d = el('p', undefined, 'fine'); d.append('판단 ' + c.decision.label + ' · ' + short(c.decision.at) + (c.decision.note ? ' · ' + c.decision.note : '')); if (c.decision.changed_since) d.append(' · 판단 뒤 수치가 바뀌었습니다'); art.append(d); }
-    decideBox(c, art);
+    info.append(el('p', c.summary), act, facts, meta);
+    if (c.decision) { const d = el('p', undefined, 'fine'); d.append('판단 ' + c.decision.label + ' · ' + short(c.decision.at) + (c.decision.note ? ' · ' + c.decision.note : '')); if (c.decision.changed_since) d.append(' · 판단 뒤 수치가 바뀌었습니다'); info.append(d); }
+    decideBox(c, side); body.append(info, side);
+    art.append(row, body); setOpen(art, open);
     return art;
   }
-  function render() {
+  function render(moved) {
     if (!data) { $('cardsEmpty').hidden = false; $('cardsEmpty').replaceChildren(emptyBox('브리핑 대기', '아직 만든 브리핑이 없습니다. 최신화 버튼을 누르면 이번 주 카드를 만듭니다.')); return; }
     const week = data.cards.filter(c => c.week === data.week), counts = {pending: 0, approve: 0, hold: 0, reject: 0};
     week.forEach(c => counts[cardState(c)]++);
@@ -551,18 +675,28 @@ function briefingPage() {
     if (data.health) notes.append(note('최근 브리핑 생성이 실패했습니다', '이전 카드를 그대로 보여 줍니다. ' + (data.health.error || ''), 'warn'));
     const seg = $('cardSeg');
     if (!seg.dataset.ready) {
-      seg.append(...[['all', '전체'], ['pending', '검토 대기'], ['approve', '승인'], ['hold', '보류'], ['reject', '반려']].map(([v, t], i) => { const b = el('button', t); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-selected', String(i === 0)); return b; }));
-      segment('cardSeg', v => { filter = v; render(); }); seg.dataset.ready = '1';
+      seg.append(...[['all', '전체'], ['pending', '검토 대기'], ['approve', '승인'], ['hold', '보류'], ['reject', '반려']].map(([v, t], i) => { const b = el('button', t); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-selected', String(i === 0)); b.append(el('span', '', 'n')); return b; }));
+      segment('cardSeg', v => { filter = v; openId = undefined; render(); }); seg.dataset.ready = '1';
     }
-    const shown = week.filter(c => filter === 'all' || cardState(c) === filter).sort((a, b) => (b.active - a.active) || (cardState(a) === 'pending' ? -1 : 1));
-    $('cardList').replaceChildren(...shown.map(cardNode));
+    seg.querySelectorAll('button').forEach(b => { b.querySelector('.n').textContent = b.dataset.v === 'all' ? week.length : counts[b.dataset.v]; }); moveThumb(seg);
+    // Active cards first and, within them, the ones still waiting; the original order otherwise.
+    shown = week.map((c, i) => [c, i]).filter(([c]) => filter === 'all' || cardState(c) === filter)
+      .sort(([a, i], [b, j]) => (b.active - a.active) || ((cardState(a) !== 'pending') - (cardState(b) !== 'pending')) || i - j).map(([c]) => c);
+    if (openId === undefined || (openId && !shown.some(c => c.id === openId))) openId = (shown.find(c => cardState(c) === 'pending' && c.active) || {}).id || null;
+    const nodes = [];
+    shown.forEach((c, i) => { if (!c.active && (i === 0 || shown[i - 1].active)) nodes.push(el('p', '최근 최신화에서 기준 아래로 내려간 카드', 'queue-gap')); nodes.push(cardNode(c)); });
+    $('cardList').replaceChildren(...nodes);
+    const art = moved && openId && $('cardList').querySelector(`[data-id="${CSS.escape(openId)}"]`);
+    if (art) { art.querySelector('.card-row').focus({preventScroll: true}); art.scrollIntoView({block: 'nearest', behavior: motion ? 'smooth' : 'auto'}); }
     const empty = $('cardsEmpty'); empty.hidden = shown.length > 0;
     if (!shown.length) empty.replaceChildren(emptyBox(week.length ? '해당 카드 없음' : '이번 주 변화 없음', week.length ? '이 상태의 카드가 없습니다.' : '이번 주에는 기준을 넘은 변화가 없습니다. 아래 감지 기준을 모두 확인했습니다.'));
-    const decided = data.cards.filter(c => c.decision);
-    table('confirmedTable', ['주차', '유형', '제목', '판단 메모', '판단 시각'], decided.filter(c => c.decision.decision === 'approve').map(c => [c.week, c.label, c.title, c.decision.note || '—', short(c.decision.at)]), {name: 'confirmed-insights', wide: [2, 3], empty: '아직 승인한 카드가 없습니다'});
-    table('rejectedTable', ['주차', '유형', '제목', '판단', '이유'], decided.filter(c => c.decision.decision !== 'approve').map(c => [c.week, c.label, c.title, pill(c.decision.label, c.decision.decision === 'reject' ? 'bad' : 'unknown'), c.decision.note || '—']), {name: 'rejected-cards', wide: [2, 4], empty: '아직 반려하거나 보류한 카드가 없습니다'});
+    const decided = data.cards.filter(c => c.decision), approved = decided.filter(c => c.decision.decision === 'approve'), other = decided.filter(c => c.decision.decision !== 'approve');
+    table('confirmedTable', ['주차', '유형', '제목', '판단 메모', '판단 시각'], approved.map(c => [c.week, c.label, c.title, c.decision.note || '—', short(c.decision.at)]), {name: 'confirmed-insights', wide: [2, 3], empty: '아직 승인한 카드가 없습니다'});
+    table('rejectedTable', ['주차', '유형', '제목', '판단', '이유'], other.map(c => [c.week, c.label, c.title, pill(c.decision.label, c.decision.decision === 'reject' ? 'bad' : 'unknown'), c.decision.note || '—']), {name: 'rejected-cards', wide: [2, 4], empty: '아직 반려하거나 보류한 카드가 없습니다'});
     table('rulesTable', ['유형', '기준', '이번 주 카드'], (data.rules || []).map(r => [r.label, r.rule, num(week.filter(c => c.rule === r.key).length)]), {name: 'briefing-rules', wide: [1]});
     table('runsTable', ['시각', '주차', '찾은 카드', '새로 쓴 카드', 'AI 문장 통과', '숫자 검사 막힘', '자동 문장', '비용(달러)'], (data.runs || []).slice().reverse().map(r => [short(r.at), r.week, num(r.found), num(r.written), num(r.ai), num(r.blocked), num(r.template), num(r.cost_usd, 4)]), {name: 'briefing-runs'});
+    $('nConfirmed').textContent = approved.length; $('nRejected').textContent = other.length; $('nRules').textContent = (data.rules || []).length; $('nRuns').textContent = (data.runs || []).length;
+    if (recs) recs.refresh();
   }
   render();
   getJSON('/api/briefing', 'briefing.json').then(d => { if (d?.origin === 'WEEKLY_BRIEFING') { data = d; render(); } });
@@ -596,5 +730,5 @@ function decisionsPage() {
 }
 
 const pages = {briefing: briefingPage, decisions: decisionsPage, trend: trendPage, competition: competitionPage, reviews: reviewsPage, operations: operationsPage};
-document.addEventListener('DOMContentLoaded', () => { wireCopy(); wireRefresh(); (pages[document.body.dataset.page] || (() => {}))(); });
+document.addEventListener('DOMContentLoaded', () => { tabInView(); wireCopy(); wireRefresh(); (pages[document.body.dataset.page] || (() => {}))(); });
 })();

@@ -8,6 +8,7 @@ const num=v=>v==null?'—':Number(v).toLocaleString('ko-KR',{maximumFractionDigi
 const pct=v=>v==null?'—':num(v*100)+'%';
 const metric=(title,value,note)=>{const d=make('div',null,'fig'),dt=make('dt',title),dd=make('dd');dd.append(make('b',value),make('small',note));d.append(dt,dd);return d;};
 function table(id,heads,rows){const n=$(id);if(!n)return;const tr=make('tr');heads.forEach(x=>{const e=make('th',x);e.scope='col';tr.append(e);});const h=make('thead');h.append(tr);const b=make('tbody');for(const row of rows){const r=make('tr');row.forEach(x=>{const td=make('td');if(x instanceof Node)td.append(x);else td.textContent=x??'—';r.append(td);});b.append(r);}n.replaceChildren(h,b);}
+function spark(rows,on){const W=120,H=26,vs=(rows||[]).map(r=>r.value).filter(v=>v!=null),NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 '+W+' '+H);s.setAttribute('width',W);s.setAttribute('height',H);s.setAttribute('aria-hidden','true');s.setAttribute('class','spark-mini');if(vs.length<2){const t=document.createElementNS(NS,'text');t.setAttribute('x',0);t.setAttribute('y',17);t.textContent='관측 부족';s.append(t);return s;}const lo=Math.min(...vs),hi=Math.max(...vs),y=v=>H-3-(H-6)*(hi===lo?.5:(v-lo)/(hi-lo)),x=i=>2+(W-8)*i/(vs.length-1);const p=document.createElementNS(NS,'path');p.setAttribute('d',vs.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(''));p.setAttribute('class',on?'on':'');const c=document.createElementNS(NS,'circle');c.setAttribute('cx',x(vs.length-1));c.setAttribute('cy',y(vs.at(-1)));c.setAttribute('r',2.6);c.setAttribute('class',on?'on':'');s.append(p,c);return s;}
 function link(url,label){const a=make('a',label);if(/^https:\/\//.test(url))a.href=url;a.rel='noopener';a.target='_blank';return a;}
 async function get(url){try{const r=await fetch(url,{cache:'no-store'});return r.ok?await r.json():null;}catch{return null;}}
 function market(){
@@ -17,6 +18,9 @@ function market(){
  $('marketEvidence').append('출처 ',link(ref.source_url,ref.source),' · ',link(ref.job_url,'AI 비즈니스 전략 공고'));
  const live0=read('d-live')||{},own=(live0.ownstore_daily||[]).filter(r=>(live0.stores?.[r.store]?.role)==='own'),last=own.map(r=>r.day).sort().at(-1),today=own.filter(r=>r.day===last);
  table('marketProductTable',['상품','상품군','정가','판매가','표시 할인','재고','표시 평점','표시 리뷰','관측일'],today.slice().sort((a,b)=>(b.review_count??-1)-(a.review_count??-1)).map(r=>[link(r.url,r.name),r.kind,r.list_price_known?num(r.price)+'원':'확인 불가',num(r.sale_price)+'원',r.list_price_known?num(r.discount_pct)+'%':'—',r.in_stock?'구매 가능':'품절 표시',r.rating==null?'—':r.rating.toFixed(1),num(r.review_count),r.day]));
+ {const known=today.filter(r=>r.list_price_known&&r.discount_pct!=null),rated=today.filter(r=>r.rating!=null&&(r.review_count||0)>=10),rs=rated.map(r=>r.rating);
+  $('marketProductN').textContent=today.length+'행';
+  $('marketProductFigs').replaceChildren(metric('관측 상품',today.length+'개',(last||'—')+' 관측'),metric('구매 가능',today.filter(r=>r.in_stock).length+'/'+today.length+'개','품절 표시 '+today.filter(r=>!r.in_stock).length+'개'),metric('평균 표시 할인',known.length?num(known.reduce((a,r)=>a+r.discount_pct,0)/known.length)+'%':'—','정가를 확인한 '+known.length+'개 기준'),metric('표시 평점',rs.length?num(Math.min(...rs))+'~'+num(Math.max(...rs)):'—','표시 리뷰 10개 이상 '+rated.length+'개'));}
  $('marketProductNote').textContent=today.length?last+' 관측 · 관측 '+new Set(own.map(r=>r.day)).size+'일째 · 같은 날은 마지막 값으로 덮어씁니다.':'아직 관측이 없습니다. 이 컴퓨터에서 최신화를 누르면 수집합니다.';
  if(!today.length){const c=$('st-market-products');if(c){c.className='st none';c.textContent='데이터 부족';}}
  const seriesKey=k=>k.startsWith('news/')?(ref.markets.find(r=>r.id===k.split('/')[1])?.name||k)+' · 브랜드 기사':({'Collagen':'콜라겐','Tomato':'토마토','Peptide':'펩타이드','Nicotinamide_mononucleotide':'NMN','Epidermal_growth_factor':'EGF'}[k.split('/')[1]]||k)+' · 문서 조회';
@@ -27,7 +31,7 @@ function market(){
   $('marketCoverage').replaceChildren(metric('우선 시장','미국 · 한국','2025년 약 82% 합산'),metric('브랜드 기사 조회 성공',num(ss.filter(([k,v])=>k.startsWith('news/')&&['OK','PARTIAL','NO_MATCHES'].includes(v.status)).length)+' / 3','이번 실행 · 매체 소재국, 수요 아님'),metric('성분 문서 관측',num(ss.filter(([k,v])=>k.startsWith('wiki/')&&v.rows?.length).length)+' / 5','글로벌 보조 지표'));
   $('freshness').textContent='성분에디터 공개 데이터 · '+(d.checked_at?new Date(d.checked_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미실행')+' KST';
   $('marketLast').textContent='최근 실행 '+(d.checked_at?new Date(d.checked_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST':'미실행')+' · 실패 시 이전 데이터 보존';
-  table('marketSignals',['신호','상태','실제 관측일 수','마지막 성공','최근 7일','직전 7일','변화율'],ss.map(([k,v])=>[seriesKey(k),status[v.status]||v.status,num(v.rows?.length||0),v.last_success_at?new Date(v.last_success_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'—',num(v.week?.current),num(v.week?.prior),v.week?.change_pct==null?'—':num(v.week.change_pct)+'%']));
+  table('marketSignals',['신호','상태','최근 추이','실제 관측일 수','마지막 성공','최근 7일','직전 7일','변화율'],ss.map(([k,v])=>[seriesKey(k),status[v.status]||v.status,spark(v.rows,v.status==='OK'),num(v.rows?.length||0),v.last_success_at?new Date(v.last_success_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'—',num(v.week?.current),num(v.week?.prior),v.week?.change_pct==null?'—':num(v.week.change_pct)+'%']));
   const selected=$('marketSeries').value;$('marketSeries').replaceChildren(...ss.map(([k])=>{const o=make('option',seriesKey(k));o.value=k;return o;}));if(ss.some(([k])=>k===selected))$('marketSeries').value=selected;
   history();
   const alerts=$('marketAlerts');alerts.replaceChildren();let count=0;
@@ -47,7 +51,7 @@ function market(){
   }
   if(!count)alerts.append(make('div','판정할 수 있는 최근 데이터가 부족하거나 기준을 넘은 변화가 없습니다. 미수집을 0건으로 해석하지 않습니다.','empty'));
  }
- function history(){const v=live.series?.[$('marketSeries').value];table('marketHistory',['날짜','관측값','단위'],(v?.rows||[]).slice().reverse().map(r=>[r.day,num(r.value),v.provider==='GDELT'?'기사 건수':'문서 조회']));}
+ function history(){const v=live.series?.[$('marketSeries').value];$('marketHistoryN').textContent=(v?.rows||[]).length+'일 · 신호 '+Object.keys(live.series||{}).length+'개';table('marketHistory',['날짜','관측값','단위'],(v?.rows||[]).slice().reverse().map(r=>[r.day,num(r.value),v.provider==='GDELT'?'기사 건수':'문서 조회']));}
  $('marketSeries').addEventListener('change',history);
  draw(live);
  const fresh=async()=>{const base=location.hostname.endsWith('.github.io')?'https://raw.githubusercontent.com/'+location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]+'/main/strategy-live.json':'./strategy-live.json';const d=await get(local?'/api/strategy':base);if(d?.origin==='OPEN_STRATEGY_SIGNALS'&&d.scope==='SUNGBOON_EDITOR'&&d.checked_at>=live.checked_at)draw(d);};
