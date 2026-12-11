@@ -13,8 +13,17 @@ function link(url,label){const a=make('a',label);if(/^https:\/\//.test(url))a.hr
 async function get(url){try{const r=await fetch(url,{cache:'no-store'});return r.ok?await r.json():null;}catch{return null;}}
 function market(){
  const ref=read('d-market-ref');let live=read('d-market-live'),decisions={};if(!ref||!live)return;
- $('marketMix').replaceChildren(...ref.sales_mix.map(r=>metric(r.label,'약 '+r.share+'%','2025년 · 브랜드 매출')));
+ // Sales mix as one stacked bar, then one tile per market; the full matrix stays in a folded table.
+ const mix=$('marketMix');mix.setAttribute('aria-label','2025년 브랜드 매출 비중: '+ref.sales_mix.map(r=>r.label+' 약 '+r.share+'%').join(', '));
+ mix.replaceChildren(...ref.sales_mix.map(r=>{const sp=make('span',r.label+' 약 '+r.share+'%',r.market==='OTHER'?'other':'');sp.style.flexGrow=r.share;return sp;}));
+ const tone={'핵심':'real','성장':'pending'};
+ $('marketTiles').replaceChildren(...ref.markets.map(r=>{const share=ref.sales_mix.find(x=>x.market===r.id),t=make('div',null,'mkt'+(r.priority==='핵심'?' core':'')),h=make('div',null,'mkt-h'),dl=make('dl');
+  h.append(make('b',r.name),make('span',r.priority,'st '+(tone[r.priority]||'none')));t.append(h);
+  if(share)t.append(make('p','2025년 브랜드 매출 약 '+share.share+'%','mkt-share'));
+  t.append(make('p',r.reason.replace(/^2025년 약 \d+%;\s*/,'')));
+  [['채널',r.channels],['검토',r.decision],['데이터',r.data]].forEach(([k,v])=>dl.append(make('dt',k),make('dd',v)));t.append(dl);return t;}));
  table('marketMatrix',['시장','우선순위','근거','주요 채널','전략 검토','데이터 경로'],ref.markets.map(r=>[r.name,r.priority,r.reason,r.channels,r.decision,r.data]));
+ $('marketMatrixN').textContent=ref.markets.length+'행';
  $('marketEvidence').append('출처 ',link(ref.source_url,ref.source),' · ',link(ref.job_url,'AI 비즈니스 전략 공고'));
  const live0=read('d-live')||{},own=(live0.ownstore_daily||[]).filter(r=>(live0.stores?.[r.store]?.role)==='own'),last=own.map(r=>r.day).sort().at(-1),today=own.filter(r=>r.day===last);
  table('marketProductTable',['상품','상품군','정가','판매가','표시 할인','재고','표시 평점','표시 리뷰','관측일'],today.slice().sort((a,b)=>(b.review_count??-1)-(a.review_count??-1)).map(r=>[link(r.url,r.name),r.kind,r.list_price_known?num(r.price)+'원':'확인 불가',num(r.sale_price)+'원',r.list_price_known?num(r.discount_pct)+'%':'—',r.in_stock?'구매 가능':'품절 표시',r.rating==null?'—':r.rating.toFixed(1),num(r.review_count),r.day]));

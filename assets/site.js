@@ -243,7 +243,15 @@ function trendPage() {
     const topics = Object.keys(labels).filter(t => rows.some(r => r.topic === t)), only = topics.length === 1;
     const series = topics.map(t => ({key: t, label: tr(t), focus: only || t === focusTopic, values: days.map(d => rows.find(r => r.topic === t && r.day === d)?.views ?? null)}));
     lineChart($('trend'), series, days, animate);
-    $('legend').replaceChildren(...series.map(x => { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(x.focus)); b.append(el('i'), x.label); b.addEventListener('click', () => { if (focusTopic === x.key && !only) return; focusTopic = x.key; trend(true); }); return b; }));
+    // Each ingredient is a tile: last 7 days against the 7 before, plus its Sungboon Editor line. Clicking it highlights the line in the chart.
+    const mv = movers();
+    $('legend').replaceChildren(...series.map(x => {
+      const b = el('button', undefined, 'ov'), m = mv.find(r => r.topic === x.key), rel = related(x.key), k = el('span', undefined, 'k');
+      b.type = 'button'; b.setAttribute('aria-pressed', String(x.focus)); k.append(el('i'), el('span', x.label, 'nm'));
+      b.append(k, el('b', m ? sgn(m.pct) : '비교 불가', m ? (m.pct >= 0 ? 'up' : 'down') : ''), el('small', m ? '최근 7일 ' + fmt(m.a) + '회 · 직전 ' + fmt(m.b) + '회' : '7일씩 관측이 모이지 않았습니다'));
+      if (rel.length) { const r = el('small', rel.length === 1 ? rel[0] : rel[0] + ' 외 ' + (rel.length - 1) + '개', 'rel'); r.title = rel.join(', '); b.append(r); }
+      b.addEventListener('click', () => { if (focusTopic === x.key && !only) return; focusTopic = x.key; trend(true); }); return b;
+    }));
     $('trendDesc').textContent = series.length ? series.map(x => x.label + ' ' + fmt(x.values.filter(v => v != null).reduce((a, b) => a + b, 0)) + '회').join(', ') + '. ' + (days[0] || '') + '부터 ' + (days.at(-1) || '') + '까지 관측일만 합산했습니다.' : '해당 조건에서 조회할 관측이 없습니다.';
     table('trendTable', ['성분', '일자(UTC)', '조회', '전일 변화', '7일 전 대비', '30일 전 대비'], rows.slice().sort((a, b) => b.day.localeCompare(a.day) || a.topic.localeCompare(b.topic)).map(r => [tr(r.topic), r.day, fmt(r.views), r.change_d1 ?? '—', r.change_d7 ?? '—', r.change_d30 ?? '—']), {name: 'ingredient-views', fresh: animate});
   }
@@ -302,7 +310,25 @@ function competitionPage() {
     table('groupTable', ['상품군', '구분', '브랜드', '상품 수', '판매가', '평균 할인율', '평균 표시 평점', '구매 가능'], out, {name: 'price-by-product-group', empty: '공식몰 관측이 없습니다'});
     setChip('st-groups', out.length ? 'real' : 'none', out.length ? '실제 공개 데이터' : '데이터 부족');
     const gaps = kindGaps(data), solo = KINDS.filter(k => rows.some(r => r.kind === k && isOwn(data, r)) && !rows.some(r => r.kind === k && !isOwn(data, r)));
-    $('groupInsight').replaceChildren(...(gaps.length ? [note('경쟁 상품이 있는 상품군 ' + gaps.length + '개', gaps.map(g => g.kind + ': 성분에디터 평균 할인율 ' + pct(g.own) + ', 경쟁 평균 ' + pct(g.comp) + ' (' + (g.own - g.comp >= 0 ? '+' : '−') + num(Math.abs(g.own - g.comp), 1) + '%p)').join(' · ') + (solo.length ? '. ' + solo.join(', ') + '는 아직 경쟁 상품을 넣지 않아 자사만 봅니다.' : '.'))] : []));
+    // One block per product group: a bar per brand for the average displayed discount, own brand first and in the accent colour.
+    const stores = Object.keys(data.stores || {}), top = Math.max(10, ...rows.filter(r => r.list_price_known).map(r => r.discount_pct || 0));
+    const blocks = [...gaps.map(g => g.kind), ...solo].map(k => {
+      const box = el('div', undefined, 'kb'), h = el('div', undefined, 'kb-h'), g = gaps.find(x => x.kind === k);
+      h.append(el('b', k), el('span', g ? '자사 ' + pct(g.own) + ' · 경쟁 평균 ' + pct(g.comp) + ' · 차이 ' + (g.own - g.comp >= 0 ? '+' : '−') + num(Math.abs(g.own - g.comp), 1) + '%p' : '경쟁 상품을 아직 넣지 않았습니다'));
+      box.append(h);
+      stores.filter(st => rows.some(r => r.kind === k && r.store === st)).sort((a, b) => (storeOf(data, a).role === 'own' ? 0 : 1) - (storeOf(data, b).role === 'own' ? 0 : 1)).forEach(st => {
+        const gr = rows.filter(r => r.kind === k && r.store === st), known = gr.filter(r => r.list_price_known), v = known.length ? avg(known.map(r => r.discount_pct)) : null;
+        const lo = Math.min(...gr.map(r => r.sale_price)), hi = Math.max(...gr.map(r => r.sale_price)), rated = gr.filter(r => r.rating != null);
+        const row = el('div', undefined, 'kb-row' + (storeOf(data, st).role === 'own' ? ' own' : '')), track = el('span', undefined, 'kb-track'), fill = el('i');
+        fill.style.width = v == null ? '0' : (100 * v / top).toFixed(1) + '%'; track.append(fill);
+        track.setAttribute('role', 'img'); track.setAttribute('aria-label', storeOf(data, st).label + ' 평균 표시 할인율 ' + (v == null ? '확인 불가' : pct(v)));
+        row.append(el('span', storeOf(data, st).label + ' ' + gr.length + '개', 'nm'), track, el('span', v == null ? '확인 불가' : pct(v), 'v'), el('small', (lo === hi ? won(lo) : won(lo) + '~' + won(hi)) + ' · 평점 ' + (rated.length ? avg(rated.map(r => r.rating)).toFixed(2) : '—') + ' · 구매 가능 ' + gr.filter(r => r.in_stock).length + '/' + gr.length));
+        box.append(row);
+      });
+      return box;
+    });
+    const grid = el('div', undefined, 'kgrid'); grid.append(...blocks);
+    $('groupInsight').replaceChildren(...(blocks.length ? [grid] : []));
   }
   ownStore(false); groups();
   document.querySelectorAll('[data-allcsv]').forEach(b => b.addEventListener('click', () => ownAllDaysCsv(data)));
@@ -706,7 +732,13 @@ function briefingPage() {
 function inline(text) { const span = el('span'); text.split(/(`[^`]+`)/).forEach(part => span.append(part.startsWith('`') && part.endsWith('`') && part.length > 2 ? el('code', part.slice(1, -1)) : part)); return span; }
 function decisionsPage() {
   const site = read('d-site'); liveHeader(site);
-  const all = read('d-dec') || [];
+  const all = read('d-dec') || [], narrow = matchMedia('(max-width: 900px)');
+  // Undated entries belong to the dated entry before them; the ones before any date come from the earlier stage.
+  let carry = null; const group = all.map(d => (carry = d.day || carry) || '이전 단계');
+  const preview = d => { const b = d.blocks.find(x => x.type === 'p') || d.blocks[0], t = b ? (b.text || (b.items || [])[0] || '') : ''; return t.replace(/`/g, '').split(/(?<=다\.)\s/)[0]; };
+  let cur = null, shown = [];
+  const index = el('div', undefined, 'dec-index'), detail = el('article', undefined, 'dec-detail');
+  index.setAttribute('aria-label', '결정 목록'); detail.setAttribute('aria-live', 'polite'); detail.tabIndex = -1;
   function block(b) {
     if (b.type === 'p') { const p = el('p'); p.append(inline(b.text)); return p; }
     if (b.type === 'ul') { const ul = el('ul'); b.items.forEach(t => { const li = el('li'); li.append(inline(t)); ul.append(li); }); return ul; }
@@ -715,18 +747,44 @@ function decisionsPage() {
     b.rows.forEach(r => { const tr = el('tr'); r.forEach(v => { const td = el('td'); td.append(inline(v)); tr.append(td); }); tb.append(tr); });
     t.append(th, tb); wrap.append(t); return wrap;
   }
+  function place() {
+    const row = cur == null ? null : document.getElementById('d' + cur);
+    if (narrow.matches && row) row.after(detail); else $('decList').append(detail);
+  }
+  function select(i, how = {}) {
+    if (narrow.matches && how.user && i === cur && !detail.hidden) { detail.hidden = true; document.getElementById('d' + i)?.setAttribute('aria-expanded', 'false'); return; }
+    cur = i; const d = all[i]; detail.hidden = false;
+    index.querySelectorAll('.dec-row').forEach(b => { const on = b.id === 'd' + i; b.setAttribute('aria-current', String(on)); b.setAttribute('aria-expanded', String(on)); });
+    const h = el('h3', d.title), meta = el('p', (d.day ? d.day + ' 결정' : group[i] + ' 무렵 결정') + ' · ' + (i + 1) + '번째 기록', 'fine'), body = el('div', undefined, 'body');
+    d.blocks.forEach(b => body.append(block(b))); detail.replaceChildren(h, meta, body); place(); detail.scrollTop = 0;
+    if (how.user) history.replaceState(null, '', '#d' + i);
+    if (how.user && narrow.matches) document.getElementById('d' + i)?.scrollIntoView({block: 'nearest', behavior: motion ? 'smooth' : 'auto'});
+  }
   function render() {
     const q = $('decSearch').value.trim().toLowerCase();
     const hit = d => !q || (d.title + ' ' + JSON.stringify(d.blocks)).toLowerCase().includes(q);
-    const shown = all.map((d, i) => [d, i]).filter(([d]) => hit(d)).reverse();
-    $('decCount').textContent = all.length + '개 중 ' + shown.length + '개. 최근 결정이 위에 있습니다.';
-    $('decList').replaceChildren(...shown.map(([d, i]) => {
-      const det = el('details', undefined, 'how dec'); det.id = 'd' + i; if (q || i >= all.length - 3) det.open = true;
-      const sum = el('summary'); sum.append(d.title); if (d.day) sum.append(el('small', ' ' + d.day));
-      const body = el('div', undefined, 'body'), inner = el('div'); d.blocks.forEach(b => inner.append(block(b))); body.append(inner); det.append(sum, body); return det;
-    }));
+    shown = all.map((d, i) => [d, i]).filter(([d]) => hit(d)).reverse();
+    $('decCount').textContent = all.length + '개 중 ' + shown.length + '개. 최근 결정이 위에 있습니다. 제목을 누르면 내용이 열립니다.';
+    let day; const kids = [];
+    shown.forEach(([d, i]) => {
+      if (group[i] !== day) { day = group[i]; kids.push(el('p', day, 'dec-day')); }
+      const b = el('button', undefined, 'dec-row'); b.type = 'button'; b.id = 'd' + i; b.setAttribute('aria-controls', 'decDetail');
+      b.append(el('b', d.title), el('small', preview(d))); b.addEventListener('click', () => select(i, {user: true}));
+      b.addEventListener('keydown', e => { if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return; e.preventDefault(); const rows = [...index.querySelectorAll('.dec-row')], n = rows[rows.indexOf(b) + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); n.click(); } });
+      kids.push(b);
+    });
+    index.replaceChildren(...kids);
+    if (!shown.length) { detail.hidden = true; return; }
+    if (!shown.some(([, i]) => i === cur)) cur = shown[0][1];
+    select(cur);
   }
+  detail.id = 'decDetail'; $('decList').replaceChildren(index, detail);
+  const fromHash = () => { const m = /^#d(\d+)$/.exec(location.hash), i = m ? Number(m[1]) : -1; if (all[i]) { cur = i; return true; } return false; };
+  const deep = fromHash();
   $('decSearch').addEventListener('input', render); render();
+  if (deep) document.getElementById('d' + cur)?.scrollIntoView({block: 'center'});
+  addEventListener('hashchange', () => { if (fromHash()) select(cur); });
+  narrow.addEventListener('change', place);
 }
 
 const pages = {briefing: briefingPage, decisions: decisionsPage, trend: trendPage, competition: competitionPage, reviews: reviewsPage, operations: operationsPage};
