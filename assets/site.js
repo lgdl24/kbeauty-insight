@@ -220,11 +220,11 @@ function trendPage() {
   function signals() {
     const m = movers(), up = m[0], items = [], own = latest(data).filter(r => isOwn(data, r)), gaps = kindGaps(data);
     if (up && up.pct > 0) { const rel = related(up.topic); items.push(note('상품기획: ' + tr(up.topic) + ' 관심 증가', tr(up.topic) + ' 정보 탐색이 최근 7일 ' + pct(up.pct, true) + '입니다' + (rel.length ? '. 이 성분을 앞세운 상품은 ' + rel.join(', ') + '입니다' : '') + '. 영어 위키백과 조회라서 국내·일본 수요가 아니라 성분 관심 흐름으로만 봅니다. 상세 페이지 문구나 콘텐츠 후보를 검토할 때 참고합니다.')); }
-    if (gaps.length) items.push(note('영업: 상품군별 표시 할인율', gaps.map(g => g.kind + '는 성분에디터 ' + pct(g.own) + ', 경쟁 ' + g.nComp + '개 상품 평균 ' + pct(g.comp)).join('. ') + '. 공식몰 표시가 기준이라 쿠폰, 적립금, 다른 채널 가격은 빠져 있습니다. 상세는 경쟁·가격 페이지에 있습니다.'));
+    if (gaps.length) items.push(note('영업: 상품군별 표시 할인율', gaps.map(g => topic(g.kind) + ' 성분에디터 ' + pct(g.own) + ', 경쟁 ' + g.nComp + '개 상품 평균 ' + pct(g.comp)).join('. ') + '. 공식몰 표시가 기준이라 쿠폰, 적립금, 다른 채널 가격은 빠져 있습니다. 상세는 경쟁·가격 페이지에 있습니다.'));
     const thin = own.filter(r => r.review_count == null || r.review_count < 10);
-    if (own.length) items.push(note('고객: 리뷰가 적은 상품 ' + thin.length + '개', thin.length ? thin.map(shortName).join(', ') + '은(는) 표시 리뷰가 10개 미만이거나 없어 평점 해석을 보류합니다. 리뷰 본문 분석은 승인된 내보내기 파일을 받은 뒤 시작합니다.' : '모든 모니터링 상품의 표시 리뷰가 10개 이상입니다.', thin.length ? 'warn' : ''));
+    if (own.length) items.push(note('고객: 리뷰가 적은 상품 ' + thin.length + '개', thin.length ? topic(thin.map(shortName).join(', ')) + ' 표시 리뷰가 10개 미만이거나 없어 평점 해석을 보류합니다. 리뷰 본문 분석 결과는 고객 리뷰 페이지에 있습니다.' : '모든 모니터링 상품의 표시 리뷰가 10개 이상입니다.', thin.length ? 'warn' : ''));
     const out = own.filter(r => !r.in_stock);
-    items.push(note('SCM: 공식몰 재고 표시만 확인 가능', (own.length ? '오늘 성분에디터 모니터링 상품 ' + own.length + '개 중 품절 표시 ' + out.length + '개입니다. ' : '') + '실제 재고 수량과 물류 현황은 사내 데이터 연동이 필요하며, 요청 목록은 지표와 검증 페이지에 정리했습니다.', 'warn'));
+    items.push(note('SCM: 공식몰 재고 표시만 확인 가능', (own.length ? '오늘 성분에디터 모니터링 상품 ' + own.length + '개 중 품절 표시 ' + out.length + '개입니다. ' : '') + '실제 재고 수량과 물류 현황은 공개 페이지로 알 수 없어, 사내 재고·주문 데이터를 연결해야 판단할 수 있습니다.', 'warn'));
     $('signalList').replaceChildren(...items);
   }
   function render() {
@@ -401,12 +401,13 @@ function reviewsPage() {
 function operationsPage() {
   let data = read('d-live'); const bi = read('d-bi'), ops = bi.ops, native = ops.native_verification;
   header({collected_at: Object.values(data.operations).map(v => v.fetched_at).sort().at(-1), published_at: data.published_at});
-  $('opsFigs').replaceChildren(metric('발행 성공', num(ops.summary.PUBLISHED ?? 0) + '회', '품질 검사를 통과한 릴리스', 'real'), metric('중복 스킵', num(ops.summary.SKIPPED_DUPLICATE ?? 0) + '회', '같은 입력 재발행 방지', 'real'), metric('오류 차단', num(ops.summary.FAILED ?? 0) + '회', '의도적 오류 주입, 이전 릴리스 유지', 'bad'), metric('Airflow 장애 시험', native ? native.dag_states.filter(x => x.expected_state === x.actual_state).length + '/' + native.dag_states.length : '—', '기대 상태와 실제 상태 일치', 'real'));
+  const okSources = Object.values(data.operations).filter(v => v.status !== 'ERROR').length, tests = data.checks.filter(r => r.status === 'pass' || r.status === 'fail' || r.status === 'error');
+  $('opsFigs').replaceChildren(metric('공개 원천 응답', okSources + '/' + Object.keys(data.operations).length, '최근 실행, 실패한 원천은 직전 값 유지', 'real'), metric('SQL 품질 검사', tests.filter(r => r.status === 'pass').length + '/' + tests.length + ' 통과', '통과해야 발행', 'real'), metric('Airflow 장애 시험', native ? native.dag_states.filter(x => x.expected_state === x.actual_state).length + '/' + native.dag_states.length : '—', '이전 단계 시험, 기대 상태와 일치', 'real'), metric('오류 주입 차단', num(ops.summary.FAILED ?? 0) + '회', '이전 단계 시험, 직전 릴리스 유지', 'bad'));
   function coverage() {
     const n = $('coverageTable'); if (!n) return;
     const counts = Object.fromEntries(Object.entries(data.operations).filter(([k, v]) => k.startsWith('catalog/') && v.status !== 'ERROR').map(([k, v]) => [k.slice(8), v.observations])), codes = Object.keys(data.focus), seen = codes.filter(c => data.price_daily.some(r => r.code === c)).length;
     table('coverageTable', ['후보 원천', '확인한 것', '결과', '판단'], [
-      ['Open Beauty Facts 카탈로그', '브랜드 ' + Object.keys(counts).length + '곳의 등록 상품', Object.entries(counts).map(([k, v]) => k + ' ' + v + '개').join(', ') || '등록 없음', '상품 목록용으로만 쓸 수 있고 가격은 없습니다. 밀크터치처럼 등록이 없는 브랜드는 공식몰 수집으로 대신합니다'],
+      ['Open Beauty Facts 카탈로그', '브랜드 ' + Object.keys(counts).length + '곳의 등록 상품', Object.entries(counts).map(([k, v]) => k + ' ' + v + '개').join(', ') || '등록 없음', '상품 목록용으로만 쓸 수 있고 가격은 없습니다. 등록이 없거나 적은 브랜드는 공식몰 수집으로 대신합니다'],
       ['Open Prices', '대표 바코드 ' + codes.length + '개의 가격 기록', seen + '/' + codes.length + '개에서 기록 발견', seen ? '가격 비교에 쓸 수 있는지 추가 확인' : '한국 화장품 커버리지가 없어 가격 비교에서 제외하고, 이 점검으로만 남깁니다']
     ], {name: 'source-coverage', wide: [3]});
   }
@@ -441,34 +442,6 @@ function operationsPage() {
     $('recoveryNote').replaceChildren(note('검증 결과', '실제 재시도 ' + native.retry_attempts.join(', ') + '. 이전 릴리스 보존 ' + (native.previous_release_preserved ? '확인' : '미확인') + ', 공개 마트 ' + native.public_marts_unchanged + '개 해시 유지.'));
   }
   freshLive(data).then(d => { if (d) { data = d; sources(); header({collected_at: Object.values(data.operations).map(v => v.fetched_at).sort().at(-1), published_at: data.published_at}); } });
-}
-
-/* ---------------------------------------------------------------- 지표와 검증 */
-function metricsPage() {
-  const site = read('d-site'), bi = read('d-bi'), rd = bi.readiness, fx = bi.fixture; liveHeader(site);
-  const dict = fresh => { const q = $('metricSearch').value.toLowerCase(); const rows = rd.metric_dictionary.filter(r => !q || Object.values(r).some(x => String(x ?? '').toLowerCase().includes(q))); table('dictTable', ['지표', '담당', '출처', '단위', '정의', '결측 처리', '집계 정책'], rows.map(r => [r.metric, trans(r.owner), pill(trans(r.origin), r.origin === 'SYNTHETIC_FIXTURE' ? 'syn' : r.origin === 'PUBLIC_OBSERVATION' ? '' : 'unknown'), r.unit, r.definition, r.missing_behavior, r.aggregation]), {name: 'metric-dictionary', fresh, wide: [4, 5]}); };
-  $('metricSearch').addEventListener('input', () => dict(true)); dict(false);
-  $('metricCount').textContent = rd.metric_dictionary.length + '개 지표의 단위, 출처, 계산식, 결측과 집계 규칙입니다.';
-  let owner = 'ALL';
-  const requests = fresh => { const rows = rd.rows.filter(r => owner === 'ALL' || r.owner === owner); table('reqTable', ['일자', '행사 오퍼', '원천', '담당', '연동 상태', '수신 행', '사용 가능'], rows.map(r => [r.business_date, r.offer_id, r.source_system, trans(r.owner), badge(r.data_status), num(r.received_rows), r.usable ? '예' : '아니오']), {name: 'internal-data-requests', fresh}); };
-  $('ownerFigs').replaceChildren(...rd.summary.map(r => metric(trans(r.owner), r.usable + '/' + r.expected, '사용 가능 / 필요 파티션', 'pending', 'sm')));
-  const seg = $('ownerSeg'); seg.append(...['ALL', ...rd.owners].map((o, i) => { const b = el('button', o === 'ALL' ? '전체' : trans(o)); b.type = 'button'; b.dataset.v = o; b.setAttribute('aria-selected', String(i === 0)); return b; }));
-  segment('ownerSeg', v => { owner = v; requests(true); }); requests(false);
-  // Synthetic mart check.
-  const dates = bi.options.dates;
-  opt('fxOffer', [['ALL', '전체 검증 오퍼'], ...bi.options.offers.map(o => [o, trans(o)])]); opt('fxFrom', dates.map(d => [d, d])); opt('fxTo', dates.map(d => [d, d])); $('fxTo').value = dates.at(-1);
-  function fixture(fresh) {
-    if ($('fxFrom').value > $('fxTo').value) $('fxTo').value = $('fxFrom').value;
-    const o = $('fxOffer').value, from = $('fxFrom').value, to = $('fxTo').value, q = fx.summary[o + '/' + from + '/' + to], d = fx.detail[o], inR = r => r.business_date >= from && r.business_date <= to;
-    $('fxFigs').replaceChildren(metric('순매출', won(q.net_sales_krw), q.net_sales_krw == null ? '일부 주문 원천 미수신, 합산 차단' : '취소·반품 차감 후', 'synthetic', 'sm'), metric('ROAS', pct(q.roas_pct), '광고비 ' + won(q.spend_krw), 'synthetic', 'sm'), metric('가용재고', q.available_qty == null ? '—' : num(q.available_qty) + '개', q.inventory_as_of + ' 마감, 미완료 시 비움', 'synthetic', 'sm'), metric('공헌이익 대용값', won(q.contribution_proxy_krw), '정산 일치와 비용 완전성 필요', 'synthetic', 'sm'));
-    const daily = d.daily.filter(inR), mini = (id, key) => { const vals = daily.map(r => r[key]).filter(v => v != null), max = Math.max(1, ...vals.map(Math.abs)); $(id).replaceChildren(...daily.map(r => { const c = el('div', undefined, 'col'), t = el('div', undefined, 'track'); if (r[key] == null) t.append(el('div', '미수신', 'na')); else { const b = el('div', undefined, 'bar'); b.style.height = Math.max(2, Math.abs(r[key]) / max * 100) + '%'; t.append(b); } c.append(el('span', r[key] == null ? '—' : won(r[key]), 'v'), t, el('span', r.business_date.slice(5).replace('-', '.'))); return c; })); };
-    mini('fxSales', 'net_sales_krw'); mini('fxSpend', 'spend_krw');
-    const rows = d.rows.filter(inR);
-    table('fxRows', ['일자', '오퍼', '순매출', '주문 원천', 'ROAS', '가용재고', '정산', '이익 대용값'], rows.map(r => [r.business_date, trans(r.offer_id), won(r.net_sales_krw), badge(r.oms_status), pct(r.roas_pct), num(r.available_qty), badge(r.finance_reconciliation_status), won(r.contribution_proxy_krw)]), {name: 'synthetic-offer-day-mart', fresh});
-    table('fxIssues', ['일자', '오퍼', '원천', '상태', '등급'], d.issues.filter(inR).map(r => [r.business_date, trans(r.offer_id), r.domain, badge(r.issue_code), badge(r.severity)]), {name: 'synthetic-issues', fresh, empty: '선택 기간에 수신 이슈가 없습니다'});
-  }
-  for (const id of ['fxOffer', 'fxFrom', 'fxTo']) $(id).addEventListener('change', () => fixture(true));
-  fixture(false);
 }
 
 /* ---------------------------------------------------------------- YouTube 댓글 (고객 리뷰 페이지) */
@@ -519,6 +492,7 @@ const FACT_LABELS = {store: '판매처', side: '구분', product: '상품', kind
 const SCOPE = {own: '자사', competitor: '경쟁', market: '시장'};
 const WRITER = {ai: 'AI 작성 · 숫자 검사 통과', template: '자동 문장 · AI 모델을 쓸 수 없어 코드가 작성', template_blocked: '자동 문장 · AI 문장이 숫자 검사에서 막힘'};
 const DECIDE_TONE = {approve: 'real', hold: 'none', reject: 'bad'};
+function topic(word) { const c = String(word).trim().slice(-1).charCodeAt(0); return word + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '은' : '는'); }
 function factValue(v) { return Array.isArray(v) ? (v.length ? v.join(', ') : '없음') : typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : v ?? '확인 불가'; }
 function briefingPage() {
   const site = read('d-site'); liveHeader(site);
@@ -621,6 +595,6 @@ function decisionsPage() {
   $('decSearch').addEventListener('input', render); render();
 }
 
-const pages = {briefing: briefingPage, decisions: decisionsPage, trend: trendPage, competition: competitionPage, reviews: reviewsPage, operations: operationsPage, metrics: metricsPage};
+const pages = {briefing: briefingPage, decisions: decisionsPage, trend: trendPage, competition: competitionPage, reviews: reviewsPage, operations: operationsPage};
 document.addEventListener('DOMContentLoaded', () => { wireCopy(); wireRefresh(); (pages[document.body.dataset.page] || (() => {}))(); });
 })();
