@@ -1,20 +1,16 @@
 {
   "origin": "OPEN_STRATEGY_SIGNALS",
   "scope": "SUNGBOON_EDITOR",
-  "checked_at": "2026-12-19T23:53:21.371746+00:00",
+  "checked_at": "2026-12-21T00:24:46.123772+00:00",
   "series": {
     "wiki/Collagen": {
       "provider": "WIKIMEDIA",
       "target": "Collagen",
       "status": "OK",
-      "checked_at": "2026-12-19T23:53:21.614093+00:00",
-      "last_success_at": "2026-12-19T23:53:21.614100+00:00",
-      "through": "2026-12-18",
+      "checked_at": "2026-12-21T00:24:46.370636+00:00",
+      "last_success_at": "2026-12-21T00:24:46.370644+00:00",
+      "through": "2026-12-19",
       "rows": [
-        {
-          "day": "2026-09-20",
-          "value": 498
-        },
         {
           "day": "2026-09-21",
           "value": 542
@@ -370,27 +366,27 @@
         {
           "day": "2026-12-18",
           "value": 378
+        },
+        {
+          "day": "2026-12-19",
+          "value": 387
         }
       ],
       "week": {
-        "current": 2910,
-        "prior": 2793,
-        "change": 117,
-        "change_pct": 4.2
+        "current": 2953,
+        "prior": 2788,
+        "change": 165,
+        "change_pct": 5.9
       }
     },
     "wiki/Tomato": {
       "provider": "WIKIMEDIA",
       "target": "Tomato",
       "status": "OK",
-      "checked_at": "2026-12-19T23:53:22.759285+00:00",
-      "last_success_at": "2026-12-19T23:53:22.759291+00:00",
-      "through": "2026-12-18",
+      "checked_at": "2026-12-21T00:24:47.517071+00:00",
+      "last_success_at": "2026-12-21T00:24:47.517080+00:00",
+      "through": "2026-12-19",
       "rows": [
-        {
-          "day": "2026-09-20",
-          "value": 1670
-        },
         {
           "day": "2026-09-21",
           "value": 1707
@@ -746,27 +742,27 @@
         {
           "day": "2026-12-18",
           "value": 1047
+        },
+        {
+          "day": "2026-12-19",
+          "value": 1027
         }
       ],
       "week": {
-        "current": 8057,
-        "prior": 9714,
-        "change": -1657,
-        "change_pct": -17.1
+        "current": 8070,
+        "prior": 9435,
+        "change": -1365,
+        "change_pct": -14.5
       }
     },
     "wiki/Peptide": {
       "provider": "WIKIMEDIA",
       "target": "Peptide",
       "status": "OK",
-      "checked_at": "2026-12-19T23:53:23.900311+00:00",
-      "last_success_at": "2026-12-19T23:53:23.900316+00:00",
-      "through": "2026-12-18",
+      "checked_at": "2026-12-21T00:24:48.661943+00:00",
+      "last_success_at": "2026-12-21T00:24:48.661951+00:00",
+      "through": "2026-12-19",
       "rows": [
-        {
-          "day": "2026-09-20",
-          "value": 797
-        },
         {
           "day": "2026-09-21",
           "value": 845
@@ -1122,27 +1118,27 @@
         {
           "day": "2026-12-18",
           "value": 560
+        },
+        {
+          "day": "2026-12-19",
+          "value": 559
         }
       ],
       "week": {
-        "current": 3697,
-        "prior": 4806,
-        "change": -1109,
-        "change_pct": -23.1
+        "current": 3785,
+        "prior": 4687,
+        "change": -902,
+        "change_pct": -19.2
       }
     },
     "wiki/Nicotinamide_mononucleotide": {
       "provider": "WIKIMEDIA",
       "target": "Nicotinamide_mononucleotide",
       "status": "OK",
-      "checked_at": "2026-12-19T23:53:25.050499+00:00",
-      "last_success_at": "2026-12-19T23:53:25.050504+00:00",
-      "through": "2026-12-18",
+      "checked_at": "2026-12-21T00:24:49.806099+00:00",
+      "last_success_at": "2026-12-21T00:24:49.806109+00:00",
+      "through": "2026-12-19",
       "rows": [
-        {
-          "day": "2026-09-20",
-          "value": 181
-        },
         {
           "day": "2026-09-21",
           "value": 169
@@ -1498,27 +1494,27 @@
         {
           "day": "2026-12-18",
           "value": 99
+        },
+        {
+          "day": "2026-12-19",
+          "value": 90
         }
       ],
       "week": {
-        "current": 751,
-        "prior": 780,
-        "change": -29,
-        "change_pct": -3.7
+        "current": 748,
+        "prior": 760,
+        "change": -12,
+        "change_pct": -1.6
       }
     },
     "wiki/Epidermal_growth_factor": {
       "provider": "WIKIMEDIA",
       "target": "Epidermal_growth_factor",
       "status": "OK",
-      "checked_at": "2026-12-19T23:53:26.188413+00:00",
-      "last_success_at": "2026-12-19T23:53:26.188418+00:00",
-      "through": "2026-12-18",
+      "checked_at": "2026-12-21T00:24:50.951547+00:00",
+      "last_success_at": "2026-12-21T00:24:50.951556+00:00",
+      "through": "2026-12-19",
       "rows": [
-        {
-          "day": "2026-09-20",
-          "value": 39
-        },
         {
           "day": "2026-09-21",
           "value": 45
@@ -1874,45 +1870,46 @@
         {
           "day": "2026-12-18",
           "value": 34
+        },
+        {
+          "day": "2026-12-19",
+          "value": 33
         }
       ],
       "week": {
-        "current": 215,
-        "prior": 259,
-        "change": -44,
-        "change_pct": -17.0
+        "current": 219,
+        "prior": 248,
+        "change": -29,
+        "change_pct": -11.7
       }
     },
     "news/US": {
       "provider": "GDELT",
       "target": "US",
-      "checked_at": "2026-12-19T23:53:27.188542+00:00",
-      "last_success_at": "2026-12-17T01:47:51.634944+00:00",
+      "checked_at": "2026-12-21T00:24:51.951658+00:00",
+      "last_success_at": "2026-12-21T00:25:04.333573+00:00",
       "rows": [],
       "week": null,
-      "status": "RATE_LIMITED",
-      "error": "HTTP 429"
+      "status": "NO_MATCHES"
     },
     "news/KR": {
       "provider": "GDELT",
       "target": "KR",
-      "checked_at": "2026-12-19T23:53:41.573673+00:00",
-      "last_success_at": null,
+      "checked_at": "2026-12-21T00:25:10.333716+00:00",
+      "last_success_at": "2026-12-21T00:25:28.548454+00:00",
       "rows": [],
       "week": null,
-      "status": "SKIPPED",
-      "error": "GDELT 429 earlier in this run"
+      "status": "NO_MATCHES"
     },
     "news/GB": {
       "provider": "GDELT",
       "target": "GB",
-      "checked_at": "2026-12-19T23:53:41.573705+00:00",
-      "last_success_at": null,
+      "checked_at": "2026-12-21T00:25:34.548596+00:00",
+      "last_success_at": "2026-12-21T00:25:49.081279+00:00",
       "rows": [],
       "week": null,
-      "status": "SKIPPED",
-      "error": "GDELT 429 earlier in this run"
+      "status": "NO_MATCHES"
     }
   },
-  "status": "PARTIAL"
+  "status": "OK"
 }
