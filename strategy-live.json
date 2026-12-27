@@ -1,20 +1,16 @@
 {
   "origin": "OPEN_STRATEGY_SIGNALS",
   "scope": "SUNGBOON_EDITOR",
-  "checked_at": "2026-12-26T01:13:18.582680+00:00",
+  "checked_at": "2026-12-27T00:52:14.281427+00:00",
   "series": {
     "wiki/Collagen": {
       "provider": "WIKIMEDIA",
       "target": "Collagen",
       "status": "OK",
-      "checked_at": "2026-12-26T01:13:18.718770+00:00",
-      "last_success_at": "2026-12-26T01:13:18.718776+00:00",
-      "through": "2026-12-24",
+      "checked_at": "2026-12-27T00:52:14.424766+00:00",
+      "last_success_at": "2026-12-27T00:52:14.424773+00:00",
+      "through": "2026-12-25",
       "rows": [
-        {
-          "day": "2026-09-26",
-          "value": 462
-        },
         {
           "day": "2026-09-27",
           "value": 517
@@ -370,27 +366,27 @@
         {
           "day": "2026-12-24",
           "value": 345
+        },
+        {
+          "day": "2026-12-25",
+          "value": 311
         }
       ],
       "week": {
-        "current": 2575,
-        "prior": 2942,
-        "change": -367,
-        "change_pct": -12.5
+        "current": 2508,
+        "prior": 2910,
+        "change": -402,
+        "change_pct": -13.8
       }
     },
     "wiki/Tomato": {
       "provider": "WIKIMEDIA",
       "target": "Tomato",
       "status": "OK",
-      "checked_at": "2026-12-26T01:13:19.744045+00:00",
-      "last_success_at": "2026-12-26T01:13:19.744053+00:00",
-      "through": "2026-12-24",
+      "checked_at": "2026-12-27T00:52:15.453907+00:00",
+      "last_success_at": "2026-12-27T00:52:15.453915+00:00",
+      "through": "2026-12-25",
       "rows": [
-        {
-          "day": "2026-09-26",
-          "value": 1522
-        },
         {
           "day": "2026-09-27",
           "value": 1670
@@ -746,27 +742,27 @@
         {
           "day": "2026-12-24",
           "value": 1169
+        },
+        {
+          "day": "2026-12-25",
+          "value": 1068
         }
       ],
       "week": {
-        "current": 7559,
-        "prior": 8436,
-        "change": -877,
-        "change_pct": -10.4
+        "current": 7580,
+        "prior": 8057,
+        "change": -477,
+        "change_pct": -5.9
       }
     },
     "wiki/Peptide": {
       "provider": "WIKIMEDIA",
       "target": "Peptide",
       "status": "OK",
-      "checked_at": "2026-12-26T01:13:20.766653+00:00",
-      "last_success_at": "2026-12-26T01:13:20.766660+00:00",
-      "through": "2026-12-24",
+      "checked_at": "2026-12-27T00:52:16.478457+00:00",
+      "last_success_at": "2026-12-27T00:52:16.478465+00:00",
+      "through": "2026-12-25",
       "rows": [
-        {
-          "day": "2026-09-26",
-          "value": 923
-        },
         {
           "day": "2026-09-27",
           "value": 855
@@ -1122,27 +1118,27 @@
         {
           "day": "2026-12-24",
           "value": 462
+        },
+        {
+          "day": "2026-12-25",
+          "value": 470
         }
       ],
       "week": {
-        "current": 3690,
-        "prior": 3688,
-        "change": 2,
-        "change_pct": 0.1
+        "current": 3600,
+        "prior": 3697,
+        "change": -97,
+        "change_pct": -2.6
       }
     },
     "wiki/Nicotinamide_mononucleotide": {
       "provider": "WIKIMEDIA",
       "target": "Nicotinamide_mononucleotide",
       "status": "OK",
-      "checked_at": "2026-12-26T01:13:21.793771+00:00",
-      "last_success_at": "2026-12-26T01:13:21.793781+00:00",
-      "through": "2026-12-24",
+      "checked_at": "2026-12-27T00:52:17.527163+00:00",
+      "last_success_at": "2026-12-27T00:52:17.527172+00:00",
+      "through": "2026-12-25",
       "rows": [
-        {
-          "day": "2026-09-26",
-          "value": 122
-        },
         {
           "day": "2026-09-27",
           "value": 137
@@ -1498,27 +1494,27 @@
         {
           "day": "2026-12-24",
           "value": 110
+        },
+        {
+          "day": "2026-12-25",
+          "value": 101
         }
       ],
       "week": {
-        "current": 777,
-        "prior": 769,
-        "change": 8,
-        "change_pct": 1.0
+        "current": 779,
+        "prior": 751,
+        "change": 28,
+        "change_pct": 3.7
       }
     },
     "wiki/Epidermal_growth_factor": {
       "provider": "WIKIMEDIA",
       "target": "Epidermal_growth_factor",
       "status": "OK",
-      "checked_at": "2026-12-26T01:13:22.822819+00:00",
-      "last_success_at": "2026-12-26T01:13:22.822828+00:00",
-      "through": "2026-12-24",
+      "checked_at": "2026-12-27T00:52:18.547347+00:00",
+      "last_success_at": "2026-12-27T00:52:18.547355+00:00",
+      "through": "2026-12-25",
       "rows": [
-        {
-          "day": "2026-09-26",
-          "value": 27
-        },
         {
           "day": "2026-09-27",
           "value": 37
@@ -1874,19 +1870,23 @@
         {
           "day": "2026-12-24",
           "value": 31
+        },
+        {
+          "day": "2026-12-25",
+          "value": 14
         }
       ],
       "week": {
-        "current": 226,
-        "prior": 207,
-        "change": 19,
-        "change_pct": 9.2
+        "current": 206,
+        "prior": 215,
+        "change": -9,
+        "change_pct": -4.2
       }
     },
     "news/US": {
       "provider": "GDELT",
       "target": "US",
-      "checked_at": "2026-12-26T01:13:23.822956+00:00",
+      "checked_at": "2026-12-27T00:52:19.547563+00:00",
       "last_success_at": "2026-12-21T00:25:04.333573+00:00",
       "rows": [],
       "week": null,
@@ -1896,7 +1896,7 @@
     "news/KR": {
       "provider": "GDELT",
       "target": "KR",
-      "checked_at": "2026-12-26T01:13:41.250284+00:00",
+      "checked_at": "2026-12-27T00:52:36.864649+00:00",
       "last_success_at": "2026-12-21T00:25:28.548454+00:00",
       "rows": [],
       "week": null,
@@ -1906,7 +1906,7 @@
     "news/GB": {
       "provider": "GDELT",
       "target": "GB",
-      "checked_at": "2026-12-26T01:13:41.250322+00:00",
+      "checked_at": "2026-12-27T00:52:36.864692+00:00",
       "last_success_at": "2026-12-21T00:25:49.081279+00:00",
       "rows": [],
       "week": null,
